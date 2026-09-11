@@ -1,0 +1,56 @@
+from fastapi import APIRouter, Depends, HTTPException
+from auth.dependencies import get_current_user, check_permissions
+from database import get_db
+from sqlalchemy.orm import Session
+from models import User
+from schema.users import UserResponse, UserUpdate, UserRoleUpdate
+
+router = APIRouter(prefix='/users')
+
+@router.get('/{user_id}', response_model=UserResponse)
+async def get_user(user_id: int, users: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    await check_permissions(users, 'users', 'read', db)
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=404)
+    return db_user
+
+@router.get('/', response_model=list[UserResponse])
+async def get_all_users(user:User = Depends(get_current_user), db: Session = Depends(get_db)):
+    await check_permissions(user, 'users', 'read', db)
+    db_users = db.query(User).all()
+    return db_users
+
+@router.put('/{user_id}', response_model=UserResponse)
+async def update_user(user_id: int, update: UserUpdate ,user:User = Depends(get_current_user), db: Session = Depends(get_db)):
+    await check_permissions(user, 'users', 'update', db)
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=404)
+    db_user.firstname = update.firstname
+    db_user.lastname = update.lastname
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
+@router.delete('/{user_id}', response_model=UserResponse)
+async def delete_user(user_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    await check_permissions(user, 'users', 'delete', db)
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=404)
+    db_user.is_active = False
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
+@router.patch('/{user_id}', response_model=UserResponse)
+async def update_user_id(user_id: int, body: UserRoleUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    await check_permissions(user, 'users', 'update', db)
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=404)
+    db_user.role_id = body.role_id
+    db.commit()
+    db.refresh(db_user)
+    return db_user
