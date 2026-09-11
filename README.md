@@ -1,0 +1,127 @@
+# CRM Project
+
+Внутренняя CRM-система для управления клиентами, сделками и задачами. Бэкенд на FastAPI, фронтенд на чистом HTML/JS.
+
+## Стек
+
+- **Backend:** Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL
+- **Auth:** JWT токены, bcrypt хэширование паролей
+- **Frontend:** HTML, CSS, JavaScript (без фреймворков)
+
+## Функционал
+
+- Регистрация и авторизация пользователей
+- Ролевая система доступа (Admin, Manager, Executor, Need Assignment)
+- Управление клиентами, сделками и задачами
+- Назначение ролей пользователям (только Admin)
+- Проверка прав доступа на каждое действие
+
+## Структура проекта
+
+```
+CRM_Project/
+├── api/                  # Роуты
+│   ├── users.py
+│   ├── clients.py
+│   ├── deals.py
+│   ├── tasks.py
+│   └── permissions.py
+├── auth/                 # Авторизация
+│   ├── password.py
+│   ├── token.py
+│   ├── dependencies.py
+│   └── router.py
+├── models/               # SQLAlchemy модели
+│   ├── user.py
+│   ├── client.py
+│   ├── deal.py
+│   ├── task.py
+│   ├── role.py
+│   └── access.py
+├── schema/               # Pydantic схемы
+│   ├── users.py
+│   ├── clients.py
+│   ├── deals.py
+│   └── tasks.py
+├── frontend/
+│   └── crm.html          # Фронтенд
+├── alembic/              # Миграции
+├── main.py
+├── database.py
+├── config.py
+├── seed.py
+└── .env
+```
+
+## Установка и запуск
+
+### 1. Клонировать репозиторий
+
+```bash
+git clone https://github.com/davidvini06/CRM_Project.git
+cd CRM_Project
+```
+
+### 2. Установить зависимости
+
+```bash
+pip install fastapi uvicorn sqlalchemy alembic psycopg2-binary python-jose passlib pydantic-settings bcrypt
+```
+
+### 3. Создать `.env` файл
+
+```
+DATABASE_URL=postgresql://postgres:your_password@localhost:5432/crmdb
+SECRET_KEY=your_secret_key
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+```
+
+### 4. Создать базу данных
+
+```bash
+psql -U postgres -c "CREATE DATABASE crmdb;"
+```
+
+### 5. Применить миграции
+
+```bash
+alembic upgrade head
+```
+
+### 6. Заполнить базу начальными данными
+
+```bash
+python3 seed.py
+```
+
+### 7. Запустить сервер
+
+```bash
+uvicorn main:app --reload
+```
+
+API доступно на `http://localhost:8000`  
+Документация: `http://localhost:8000/docs`
+
+### 8. Открыть фронтенд
+
+Открой `frontend/crm.html` через любой локальный сервер, например:
+
+```bash
+cd frontend
+python3 -m http.server 3000
+```
+
+Затем перейди на `http://localhost:3000/crm.html`
+
+## Роли
+
+| Роль | Клиенты | Сделки | Задачи | Пользователи |
+|------|---------|--------|--------|--------------|
+| Admin | Полный доступ | Полный доступ | Полный доступ | Полный доступ |
+| Manager | Чтение, создание | Чтение, создание | Чтение, создание | — |
+| Executor | Только чтение | Только чтение | Только чтение | — |
+| Need Assignment | — | — | — | — |
+
+> После регистрации пользователь получает роль **Need Assignment**. Администратор назначает нужную роль через раздел "Пользователи".
