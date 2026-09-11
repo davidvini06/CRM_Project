@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRM — Рабочий стол</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #181c27;
+      --surface2: #1e2333;
+      --border: #2a2f42;
+      --accent: #4f6ef7;
+      --accent-dim: #2d3f8f;
+      --text: #e8eaf0;
+      --text-muted: #7a7f96;
+      --green: #2ecc71;
+      --yellow: #f1c40f;
+      --red: #e74c3c;
+      --radius: 8px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+    }
+
+    /* ── LOGIN ── */
+    #login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: var(--bg);
+    }
+
+    .login-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 48px 40px;
+      width: 360px;
+    }
+
+    .login-box h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      letter-spacing: -0.3px;
+    }
+
+    .login-box p {
+      color: var(--text-muted);
+      margin-bottom: 32px;
+      font-size: 13px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+      margin-bottom: 16px;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: 11px 18px;
+      font-size: 14px;
+      font-family: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover {
+      opacity: 0.88;
+    }
+
+    .btn.full {
+      width: 100%;
+    }
+
+    .btn.ghost {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn.danger {
+      background: var(--red);
+    }
+
+    .btn.sm {
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+
+    .error-msg {
+      color: var(--red);
+      font-size: 12px;
+      margin-top: -8px;
+      margin-bottom: 12px;
+      display: none;
+    }
+
+    /* ── APP SHELL ── */
+    #app {
+      display: none;
+      height: 100vh;
+      flex-direction: column;
+    }
+
+    /* topbar */
+    .topbar {
+      height: 52px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .topbar-brand {
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.2px;
+      color: var(--text);
+    }
+
+    .topbar-user {
+      margin-left: auto;
+      color: var(--text-muted);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .topbar-user span {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    /* layout */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* sidebar */
+    .sidebar {
+      width: 200px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 10px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      color: var(--text-muted);
+      font-weight: 500;
+      transition: background 0.1s, color 0.1s;
+      font-size: 13px;
+    }
+
+    .nav-item:hover {
+      background: var(--surface2);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .nav-icon {
+      font-size: 16px;
+      width: 20px;
+      text-align: center;
+    }
+
+    /* main */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 32px;
+    }
+
+    /* section header */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .section-header h2 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+
+    /* table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      text-align: left;
+      padding: 11px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: var(--surface2);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge.new {
+      background: rgba(79, 110, 247, .18);
+      color: var(--accent);
+    }
+
+    .badge.in_progress {
+      background: rgba(241, 196, 15, .15);
+      color: var(--yellow);
+    }
+
+    .badge.completed {
+      background: rgba(46, 204, 113, .15);
+      color: var(--green);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 0;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .6);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 28px 24px;
+      width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      margin-bottom: 16px;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      resize: vertical;
+      min-height: 80px;
+      margin-bottom: 16px;
+    }
+
+    /* toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      font-size: 13px;
+      z-index: 200;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- LOGIN -->
+  <div id="login-screen">
+    <div class="login-box">
+
+      <!-- Login form -->
+      <div id="form-login">
+        <h1>Рабочий стол</h1>
+        <p>Войдите в систему чтобы продолжить</p>
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="you@company.com">
+        <label>Пароль</label>
+        <input type="password" id="login-password" placeholder="••••••••">
+        <div class="error-msg" id="login-error">Неверный email или пароль</div>
+        <button class="btn full" onclick="doLogin()">Войти</button>
+        <p style="text-align:center;margin-top:16px;color:var(--text-muted);font-size:13px">
+          Нет аккаунта? <span style="color:var(--accent);cursor:pointer"
+            onclick="switchForm('register')">Зарегистрироваться</span>
+        </p>
+      </div>
+
+      <!-- Register form -->
+      <div id="form-register" style="display:none">
+        <h1>Регистрация</h1>
+        <p>Создайте аккаунт для доступа к системе</p>
+        <label>Имя</label>
+        <input id="reg-firstname" placeholder="Иван">
+        <label>Фамилия</label>
+        <input id="reg-lastname" placeholder="Петров">
+        <label>Email</label>
+        <input type="email" id="reg-email" placeholder="you@company.com">
+        <label>Пароль</label>
+        <input type="password" id="reg-password" placeholder="••••••••">
+        <label>Повторите пароль</label>
+        <input type="password" id="reg-password2" placeholder="••••••••">
+        <div class="error-msg" id="reg-error">Ошибка регистрации</div>
+        <button class="btn full" onclick="doRegister()">Создать аккаунт</button>
+        <p style="text-align:center;margin-top:16px;color:var(--text-muted);font-size:13px">
+          Уже есть аккаунт? <span style="color:var(--accent);cursor:pointer" onclick="switchForm('login')">Войти</span>
+        </p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app">
+    <div class="topbar">
+      <span class="topbar-brand">CRM</span>
+      <div class="topbar-user">
+        Добро пожаловать, <span id="user-label">—</span>
+        <button class="btn ghost sm" onclick="doLogout()">Выйти</button>
+      </div>
+    </div>
+    <div class="layout">
+      <nav class="sidebar">
+        <div class="nav-item" id="nav-users" onclick="showSection('users', this)" style="display:none">
+          <span class="nav-icon">🛡️</span> Пользователи
+        </div>
+        <div class="nav-item active" onclick="showSection('clients', this)">
+          <span class="nav-icon">👥</span> Клиенты
+        </div>
+        <div class="nav-item" onclick="showSection('deals', this)">
+          <span class="nav-icon">💼</span> Сделки
+        </div>
+        <div class="nav-item" onclick="showSection('tasks', this)">
+          <span class="nav-icon">✅</span> Задачи
+        </div>
+      </nav>
+      <main class="main">
+
+        <!-- CLIENTS -->
+        <section id="section-clients">
+          <div class="section-header">
+            <h2>Клиенты</h2>
+            <button class="btn" onclick="openModal('modal-add-client')">+ Добавить</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Имя</th>
+                  <th>Email</th>
+                  <th>Телефон</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="clients-tbody">
+                <tr>
+                  <td colspan="4">
+                    <div class="empty-state">Загрузка...</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- DEALS -->
+        <section id="section-deals" style="display:none">
+          <div class="section-header">
+            <h2>Сделки</h2>
+            <button class="btn" onclick="openModal('modal-add-deal')">+ Добавить</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Название</th>
+                  <th>Клиент</th>
+                  <th>Статус</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="deals-tbody">
+                <tr>
+                  <td colspan="4">
+                    <div class="empty-state">Загрузка...</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- USERS -->
+        <section id="section-users" style="display:none">
+          <div class="section-header">
+            <h2>Пользователи</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Имя</th>
+                  <th>Email</th>
+                  <th>Роль</th>
+                  <th>Активен</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody">
+                <tr>
+                  <td colspan="5">
+                    <div class="empty-state">Загрузка...</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TASKS -->
+        <section id="section-tasks" style="display:none">
+          <div class="section-header">
+            <h2>Задачи</h2>
+            <button class="btn" onclick="openModal('modal-add-task')">+ Добавить</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Описание</th>
+                  <th>Сделка</th>
+                  <th>Статус</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="tasks-tbody">
+                <tr>
+                  <td colspan="4">
+                    <div class="empty-state">Загрузка...</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+
+  <!-- Add Client -->
+  <div class="modal-overlay" id="modal-add-client">
+    <div class="modal">
+      <h3>Новый клиент</h3>
+      <label>Имя</label>
+      <input id="c-firstname" placeholder="Иван">
+      <label>Фамилия</label>
+      <input id="c-lastname" placeholder="Петров">
+      <label>Email</label>
+      <input id="c-email" placeholder="ivan@company.com">
+      <label>Телефон</label>
+      <input id="c-phone" placeholder="+7 900 000 00 00">
+      <div class="modal-footer">
+        <button class="btn ghost" onclick="closeModal('modal-add-client')">Отмена</button>
+        <button class="btn" onclick="addClient()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Deal -->
+  <div class="modal-overlay" id="modal-add-deal">
+    <div class="modal">
+      <h3>Новая сделка</h3>
+      <label>Название</label>
+      <input id="d-title" placeholder="Название сделки">
+      <label>Клиент</label>
+      <select id="d-client"></select>
+      <div class="modal-footer">
+        <button class="btn ghost" onclick="closeModal('modal-add-deal')">Отмена</button>
+        <button class="btn" onclick="addDeal()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Task -->
+  <div class="modal-overlay" id="modal-add-task">
+    <div class="modal">
+      <h3>Новая задача</h3>
+      <label>Описание</label>
+      <textarea id="t-desc" placeholder="Описание задачи..."></textarea>
+      <label>Сделка</label>
+      <select id="t-deal"></select>
+      <label>Статус</label>
+      <select id="t-status">
+        <option value="new">Новая</option>
+        <option value="in_progress">В работе</option>
+        <option value="completed">Завершена</option>
+      </select>
+      <div class="modal-footer">
+        <button class="btn ghost" onclick="closeModal('modal-add-task')">Отмена</button>
+        <button class="btn" onclick="addTask()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Role Modal -->
+  <div class="modal-overlay" id="modal-change-role">
+    <div class="modal">
+      <h3>Изменить роль</h3>
+      <input type="hidden" id="role-user-id">
+      <label>Роль</label>
+      <select id="role-select">
+        <option value="1">Admin</option>
+        <option value="2">Manager</option>
+        <option value="3">Executor</option>
+        <option value="4">Need Assignment</option>
+      </select>
+      <div class="modal-footer">
+        <button class="btn ghost" onclick="closeModal('modal-change-role')">Отмена</button>
+        <button class="btn" onclick="changeRole()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const API = 'http://localhost:8000';
+    let token = localStorage.getItem('crm_token') || '';
+    let currentUserId = null;
+    let userPermissions = {}; // { clients: {can_read, can_create, ...}, deals: {...}, ... }
+
+    // ── AUTH ──
+    function switchForm(to) {
+      document.getElementById('form-login').style.display = to === 'login' ? '' : 'none';
+      document.getElementById('form-register').style.display = to === 'register' ? '' : 'none';
+    }
+
+    async function doRegister() {
+      const err = document.getElementById('reg-error');
+      err.style.display = 'none';
+
+      const pass = document.getElementById('reg-password').value;
+      const pass2 = document.getElementById('reg-password2').value;
+
+      if (pass !== pass2) {
+        err.textContent = 'Пароли не совпадают';
+        err.style.display = 'block';
+        return;
+      }
+
+      const body = {
+        firstname: document.getElementById('reg-firstname').value,
+        lastname: document.getElementById('reg-lastname').value,
+        email: document.getElementById('reg-email').value,
+        password: pass,
+        password_confirm: pass2
+      };
+
+      const res = await fetch(`${API}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        err.textContent = data.detail || 'Ошибка регистрации';
+        err.style.display = 'block';
+        return;
+      }
+
+      // auto-login after register
+      document.getElementById('login-email').value = body.email;
+      document.getElementById('login-password').value = pass;
+      switchForm('login');
+      toast('Аккаунт создан — входим...');
+      setTimeout(doLogin, 500);
+    }
+
+    async function doLogin() {
+      const email = document.getElementById('login-email').value;
+      const pass = document.getElementById('login-password').value;
+      const err = document.getElementById('login-error');
+      err.style.display = 'none';
+
+      const form = new FormData();
+      form.append('username', email);
+      form.append('password', pass);
+
+      const res = await fetch(`${API}/login`, { method: 'POST', body: form });
+      if (!res.ok) { err.style.display = 'block'; return; }
+
+      const data = await res.json();
+      token = data.access_token;
+      localStorage.setItem('crm_token', token);
+      enterApp(email);
+    }
+
+    function doLogout() {
+      token = '';
+      localStorage.removeItem('crm_token');
+      document.getElementById('app').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+
+    async function enterApp(email) {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+      document.getElementById('user-label').textContent = email || 'Сотрудник';
+      await loadPermissions();
+      loadClients();
+    }
+
+    async function loadPermissions() {
+      const data = await api('/permissions');
+      if (!data) return;
+      userPermissions = {};
+      data.forEach(p => { userPermissions[p.resource] = p; });
+      if (hasPermission('users', 'update')) {
+        document.getElementById('nav-users').style.display = '';
+      }
+    }
+
+    function hasPermission(resource, action) {
+      const p = userPermissions[resource];
+      return p && p['can_' + action];
+    }
+
+    // ── API HELPERS ──
+    async function api(path, method = 'GET', body = null) {
+      const opts = {
+        method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+      };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(API + path, opts);
+      if (res.status === 401) { doLogout(); return null; }
+      if (res.status === 403) {
+        toast('У вас нет прав на это действие', true);
+        return null;
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast(data.detail || 'Что-то пошло не так', true);
+        return null;
+      }
+      return res.json();
+    }
+
+    // ── NAV ──
+    function showSection(name, el) {
+      ['users','clients','deals','tasks'].forEach(s => {
+        document.getElementById('section-' + s).style.display = s === name ? '' : 'none';
+      });
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      el.classList.add('active');
+
+      if (name === 'users') loadUsers();
+      if (name === 'clients') loadClients();
+      if (name === 'deals') loadDeals();
+      if (name === 'tasks') loadTasks();
+    }
+
+    // ── CLIENTS ──
+    async function loadClients() {
+      const data = await api('/clients/');
+      const tbody = document.getElementById('clients-tbody');
+      if (!data || !data.length) {
+        tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет клиентов — добавьте первого</div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(c => `
+    <tr>
+      <td>${c.firstname || c.first_name} ${c.lastname || c.last_name}</td>
+      <td>${c.email}</td>
+      <td>${c.phone}</td>
+      <td><button class="btn danger sm" onclick="deleteClient(${c.id})">Удалить</button></td>
+    </tr>
+  `).join('');
+    }
+
+    async function addClient() {
+      const body = {
+        first_name: document.getElementById('c-firstname').value,
+        last_name: document.getElementById('c-lastname').value,
+        email: document.getElementById('c-email').value,
+        phone: document.getElementById('c-phone').value,
+        assigned_to: 1
+      };
+      const res = await api('/clients/', 'POST', body);
+      if (res) { closeModal('modal-add-client'); loadClients(); toast('Клиент добавлен'); }
+    }
+
+    async function deleteClient(id) {
+      await api(`/clients/${id}`, 'DELETE');
+      loadClients();
+      toast('Клиент удалён');
+    }
+
+    // ── DEALS ──
+    async function loadDeals() {
+      const data = await api('/deals/');
+      const tbody = document.getElementById('deals-tbody');
+      if (!data || !data.length) {
+        tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет сделок — добавьте первую</div></td></tr>';
+        return;
+      }
+      const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
+      tbody.innerHTML = data.map(d => `
+    <tr>
+      <td>${d.title}</td>
+      <td>#${d.client_id}</td>
+      <td><span class="badge ${d.status}">${statusLabel[d.status] || d.status}</span></td>
+      <td><button class="btn danger sm" onclick="deleteDeal(${d.id})">Удалить</button></td>
+    </tr>
+  `).join('');
+    }
+
+    async function addDeal() {
+      const clientId = parseInt(document.getElementById('d-client').value);
+      const body = {
+        title: document.getElementById('d-title').value,
+        client_id: clientId,
+        status: 'new'
+      };
+      const res = await api('/deals/', 'POST', body);
+      if (res) { closeModal('modal-add-deal'); loadDeals(); toast('Сделка добавлена'); }
+    }
+
+    async function deleteDeal(id) {
+      await api(`/deals/${id}`, 'DELETE');
+      loadDeals();
+      toast('Сделка удалена');
+    }
+
+    // ── TASKS ──
+    async function loadTasks() {
+      const data = await api('/tasks/');
+      const tbody = document.getElementById('tasks-tbody');
+      if (!data || !data.length) {
+        tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет задач — добавьте первую</div></td></tr>';
+        return;
+      }
+      const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
+      tbody.innerHTML = data.map(t => `
+    <tr>
+      <td>${t.description}</td>
+      <td>#${t.deal_id}</td>
+      <td><span class="badge ${t.status}">${statusLabel[t.status] || t.status}</span></td>
+      <td><button class="btn danger sm" onclick="deleteTask(${t.id})">Удалить</button></td>
+    </tr>
+  `).join('');
+    }
+
+    async function addTask() {
+      const body = {
+        description: document.getElementById('t-desc').value,
+        deal_id: parseInt(document.getElementById('t-deal').value),
+        assigned_to_id: 1,
+        status: document.getElementById('t-status').value
+      };
+      const res = await api('/tasks/', 'POST', body);
+      if (res) { closeModal('modal-add-task'); loadTasks(); toast('Задача добавлена'); }
+    }
+
+    async function deleteTask(id) {
+      await api(`/tasks/${id}`, 'DELETE');
+      loadTasks();
+      toast('Задача удалена');
+    }
+
+    // ── USERS ──
+    const roleNames = { 1: 'Admin', 2: 'Manager', 3: 'Executor', 4: 'Need Assignment' };
+
+    async function loadUsers() {
+      const data = await api('/users/');
+      console.log('users data:', data);
+      console.log('tbody:', document.getElementById('users-tbody'));
+      const tbody = document.getElementById('users-tbody');
+      if (!data || !data.length) {
+        tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state">Нет пользователей</div></td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.map(u => `
+    <tr>
+      <td>${u.firstname ?? ''} ${u.lastname ?? ''}</td>
+      <td>${u.email}</td>
+      <td>${roleNames[u.role_id] || '—'}</td>
+      <td>${u.is_active ? '✅' : '❌'}</td>
+      <td><button class="btn ghost sm" onclick="openRoleModal(${u.id}, ${u.role_id})">Сменить роль</button></td>
+    </tr>
+  `).join('');
+    }
+
+    function openRoleModal(userId, currentRoleId) {
+      document.getElementById('role-user-id').value = userId;
+      document.getElementById('role-select').value = currentRoleId;
+      document.getElementById('modal-change-role').classList.add('open');
+    }
+
+    async function changeRole() {
+      const userId = document.getElementById('role-user-id').value;
+      const roleId = parseInt(document.getElementById('role-select').value);
+      const res = await api(`/users/${userId}`, 'PATCH', { role_id: roleId });
+      if (res) {
+        closeModal('modal-change-role');
+        loadUsers();
+        toast('Роль обновлена');
+      }
+    }
+
+    // ── MODAL ──
+    function openModal(id) {
+      const resourceMap = {
+        'modal-add-client': ['clients', 'create'],
+        'modal-add-deal': ['deals', 'create'],
+        'modal-add-task': ['tasks', 'create'],
+      };
+      const [resource, action] = resourceMap[id] || [];
+      if (resource && !hasPermission(resource, action)) {
+        toast('У вас нет прав на это действие', true);
+        return;
+      }
+      if (id === 'modal-add-deal') populateClientSelect();
+      if (id === 'modal-add-task') populateDealSelect();
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    document.querySelectorAll('.modal-overlay').forEach(o => {
+      o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+    });
+
+    async function populateClientSelect() {
+      const data = await api('/clients/');
+      const sel = document.getElementById('d-client');
+      sel.innerHTML = data ? data.map(c =>
+        `<option value="${c.id}">${c.firstname || c.first_name} ${c.lastname || c.last_name}</option>`
+      ).join('') : '';
+    }
+
+    async function populateDealSelect() {
+      const data = await api('/deals/');
+      const sel = document.getElementById('t-deal');
+      sel.innerHTML = data ? data.map(d =>
+        `<option value="${d.id}">${d.title}</option>`
+      ).join('') : '';
+    }
+
+    // ── TOAST ──
+    function toast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.borderColor = isError ? 'var(--red)' : 'var(--border)';
+      t.style.color = isError ? 'var(--red)' : 'var(--text)';
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    // ── INIT ──
+    if (token) {
+      enterApp('Сотрудник');
+    }
+
+    document.getElementById('login-password').addEventListener('keydown', e => {
+      if (e.key === 'Enter') doLogin();
+    });
+  </script>
+</body>
+
+</html>
