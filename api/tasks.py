@@ -3,18 +3,20 @@ from sqlalchemy.orm import Session
 
 from auth.dependencies import get_current_user, check_permissions
 from database import get_db
-from models import User, Task
+from models import Deal, User, Task
 from schema.tasks import TaskCreate, TaskUpdate, TaskResponse
 
 router = APIRouter(
     prefix="/tasks",
 )
-@router.post("/")
+@router.post("/", response_model=TaskResponse)
 async def create_task(task: TaskCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     await check_permissions(user, 'tasks', 'create', db)
+    if db.get(Deal, task.deal_id) is None:
+        raise HTTPException(status_code=404, detail="Deal not found")
     task_db = Task(
         deal_id=task.deal_id,
-        assigned_to_id=task.assigned_to_id,
+        assigned_to_id=task.assigned_to_id or user.id,
         description=task.description,
         status=task.status,
     )
@@ -43,8 +45,8 @@ async def update_task(id: int, update: TaskUpdate, user: User = Depends(get_curr
     task_db = db.query(Task).filter(Task.id == id).first()
     if not task_db:
         raise HTTPException(status_code=404, detail="Task not found")
-    task_db.description = update.description
-    task_db.assigned_to_id = update.assigned_to_id
+    for field, value in update.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(task_db, field, value)
     db.commit()
     db.refresh(task_db)
     return task_db

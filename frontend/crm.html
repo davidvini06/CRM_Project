@@ -906,7 +906,6 @@
       const body = {
         description: document.getElementById('t-desc').value,
         deal_id: parseInt(document.getElementById('t-deal').value),
-        assigned_to_id: 1,
         status: document.getElementById('t-status').value
       };
       const res = await api('/tasks/', 'POST', body);

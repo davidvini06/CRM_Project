@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from auth.dependencies import get_current_user, check_permissions
 from database import get_db
 from sqlalchemy.orm import Session
-from models import User
+from models import Role, User
 from schema.users import UserResponse, UserUpdate, UserRoleUpdate
 
 router = APIRouter(prefix='/users')
@@ -27,8 +27,8 @@ async def update_user(user_id: int, update: UserUpdate ,user:User = Depends(get_
     db_user = db.query(User).filter(User.id == user_id).first()
     if not db_user:
         raise HTTPException(status_code=404)
-    db_user.firstname = update.firstname
-    db_user.lastname = update.lastname
+    for field, value in update.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(db_user, field, value)
     db.commit()
     db.refresh(db_user)
     return db_user
@@ -50,6 +50,8 @@ async def update_user_id(user_id: int, body: UserRoleUpdate, user: User = Depend
     db_user = db.query(User).filter(User.id == user_id).first()
     if not db_user:
         raise HTTPException(status_code=404)
+    if db.get(Role, body.role_id) is None:
+        raise HTTPException(status_code=404, detail="Role not found")
     db_user.role_id = body.role_id
     db.commit()
     db.refresh(db_user)

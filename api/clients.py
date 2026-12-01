@@ -7,7 +7,7 @@ from schema.clients import ClientResponse, CreateClient, UpdateClient
 
 router = APIRouter(prefix='/clients')
 
-@router.post('/')
+@router.post('/', response_model=ClientResponse)
 async def create_client(client: CreateClient, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     await check_permissions(user, 'clients', 'create', db)
     clients_db = Client(
@@ -42,8 +42,8 @@ async def update_client(id: int, update: UpdateClient, db: Session = Depends(get
     client_db = db.query(Client).filter(Client.id == id).first()
     if not client_db:
         raise HTTPException(status_code=404, detail="Client not found")
-    client_db.firstname = update.firstname
-    client_db.lastname = update.lastname
+    for field, value in update.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(client_db, field, value)
     db.commit()
     db.refresh(client_db)
     return client_db
