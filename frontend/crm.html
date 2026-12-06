@@ -391,6 +391,14 @@
       margin-bottom: 16px;
     }
 
+    /* Статус в строке таблицы: компактнее, чем select в формах. */
+    select.status-select {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 12px;
+      margin-bottom: 0;
+    }
+
     textarea {
       width: 100%;
       background: var(--surface2);
@@ -896,6 +904,41 @@
       return `<td><button class="btn danger sm" onclick="askDeleteRecord('${section}', ${Number(id)})">Удалить</button></td>`;
     }
 
+    const STATUS_LABELS = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
+
+    // С правом update — список для смены статуса, иначе бейдж. Всё из API — через esc().
+    function statusCell(section, item) {
+      const label = STATUS_LABELS[item.status] || item.status;
+      if (!hasPermission(section, 'update')) {
+        return `<span class="badge ${esc(item.status)}">${esc(label)}</span>`;
+      }
+      const options = { ...STATUS_LABELS };
+      if (!(item.status in options)) options[item.status] = item.status;  // неизвестный статус не теряем
+      const optionsHtml = Object.entries(options).map(([value, text]) =>
+        `<option value="${esc(value)}"${value === item.status ? ' selected' : ''}>${esc(text)}</option>`
+      ).join('');
+      return `<select class="status-select" data-previous="${esc(item.status)}"
+        onchange="changeStatus(this, '${section}', ${Number(item.id)})">${optionsHtml}</select>`;
+    }
+
+    // PUT только с полем status; на время запроса список выключен, при ошибке — прежнее значение.
+    async function changeStatus(selectEl, section, id) {
+      const previous = selectEl.dataset.previous;
+      selectEl.disabled = true;
+      try {
+        const updated = await api(`/${section}/${id}`, 'PUT', { status: selectEl.value });
+        if (updated) {
+          selectEl.value = updated.status;
+          selectEl.dataset.previous = updated.status;
+          toast('Статус обновлён');
+        } else {
+          selectEl.value = previous;  // ошибку уже показал api()
+        }
+      } finally {
+        selectEl.disabled = false;
+      }
+    }
+
     // Призыв «добавьте…» — только тому, кто может добавлять.
     function emptyText(section, text, callToAction) {
       return hasPermission(section, 'create') ? `${text} — ${callToAction}` : text;
@@ -1082,12 +1125,11 @@
         tbody.innerHTML = `<tr><td colspan="${columnCount('deals')}"><div class="empty-state">${emptyText('deals', 'Нет сделок', 'добавьте первую')}</div></td></tr>`;
         return;
       }
-      const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
       tbody.innerHTML = data.map(d => `
     <tr>
       <td>${esc(d.title)}</td>
       <td>#${esc(d.client_id)}</td>
-      <td><span class="badge ${esc(d.status)}">${esc(statusLabel[d.status] || d.status)}</span></td>
+      <td>${statusCell('deals', d)}</td>
       ${deleteCell('deals', d.id)}
     </tr>
   `).join('');
@@ -1121,12 +1163,11 @@
         tbody.innerHTML = `<tr><td colspan="${columnCount('tasks')}"><div class="empty-state">${emptyText('tasks', 'Нет задач', 'добавьте первую')}</div></td></tr>`;
         return;
       }
-      const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
       tbody.innerHTML = data.map(t => `
     <tr>
       <td>${esc(t.description)}</td>
       <td>#${esc(t.deal_id)}</td>
-      <td><span class="badge ${esc(t.status)}">${esc(statusLabel[t.status] || t.status)}</span></td>
+      <td>${statusCell('tasks', t)}</td>
       ${deleteCell('tasks', t.id)}
     </tr>
   `).join('');
