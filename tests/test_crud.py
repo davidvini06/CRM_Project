@@ -1,6 +1,9 @@
 """PUT должен менять только переданные поля, а не затирать остальные None."""
+from datetime import datetime, timedelta
+
 from models import Task
 from models.tasks import TaskStatus
+from models.types import utc_now
 
 
 def test_partial_client_update_keeps_other_fields(client, make_user, auth, sample_client):
@@ -63,6 +66,25 @@ def test_task_status_update(client, db, make_user, auth, sample_deal):
     assert resp.json()["status"] == "in_progress"
     assert resp.json()["description"] == "Позвонить"
     assert resp.json()["assigned_to_id"] == admin.id
+
+
+def test_task_updated_at(client, db, make_user, auth, sample_deal):
+    admin = make_user("admin")
+    task = Task(deal_id=sample_deal.id, assigned_to_id=admin.id,
+                description="Позвонить", status=TaskStatus.NEW)
+    db.add(task)
+    db.commit()
+
+    old_updated_at = utc_now() - timedelta(days=1)
+    task.updated_at = old_updated_at
+    db.commit()
+    resp = client.put(f"/tasks/{task.id}", json={"description": "Перезвонить"}, headers=auth(admin))
+
+    assert resp.status_code == 200
+    assert "updated_at" in resp.json()
+    new_updated_at = datetime.fromisoformat(resp.json()["updated_at"])
+    assert new_updated_at.tzinfo is not None, resp.json()["updated_at"]
+    assert new_updated_at > old_updated_at
 
 
 def test_create_task_defaults_assignee_to_current_user(client, make_user, auth, sample_deal):
