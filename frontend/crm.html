@@ -737,7 +737,7 @@
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        err.textContent = data.detail || 'Ошибка регистрации';
+        err.textContent = data.detail ? errorText(data.detail) : 'Ошибка регистрации';
         err.style.display = 'block';
         return;
       }
@@ -811,6 +811,17 @@
     }
 
     // ── API HELPERS ──
+    // FastAPI отдаёт detail строкой, а при ошибке валидации (422) — списком объектов.
+    function errorText(detail) {
+      if (Array.isArray(detail)) {
+        return detail.map(d => {
+          const field = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : '';
+          return field ? `${field}: ${d.msg}` : d.msg;
+        }).join('; ') || 'Ошибка валидации';
+      }
+      return detail || 'Что-то пошло не так';
+    }
+
     async function api(path, method = 'GET', body = null) {
       const opts = {
         method,
@@ -825,7 +836,7 @@
       }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        toast(data.detail || 'Что-то пошло не так', true);
+        toast(errorText(data.detail), true);
         return null;
       }
       return res.json();
@@ -842,7 +853,11 @@
       });
       if (res.status === 401) { doLogout(); return null; }
       if (res.status === 403) { toast('У вас нет прав на это действие', true); return null; }
-      if (!res.ok) { toast('Что-то пошло не так', true); return null; }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast(errorText(data.detail), true);
+        return null;
+      }
       const items = await res.json();
       const total = parseInt(res.headers.get('X-Total-Count'), 10);
       return { items, total: Number.isNaN(total) ? items.length : total };
@@ -925,15 +940,15 @@
         firstname: document.getElementById('c-firstname').value,
         lastname: document.getElementById('c-lastname').value,
         email: document.getElementById('c-email').value,
-        phone: document.getElementById('c-phone').value,
-        assigned_to: 1
+        phone: document.getElementById('c-phone').value
       };
       const res = await api('/clients/', 'POST', body);
       if (res) { closeModal('modal-add-client'); loadClients(); toast('Клиент добавлен'); }
     }
 
     async function deleteClient(id) {
-      await api(`/clients/${id}`, 'DELETE');
+      const res = await api(`/clients/${id}`, 'DELETE');
+      if (!res) return;  // ошибку уже показал api()
       loadClients();
       toast('Клиент удалён');
     }
@@ -969,7 +984,8 @@
     }
 
     async function deleteDeal(id) {
-      await api(`/deals/${id}`, 'DELETE');
+      const res = await api(`/deals/${id}`, 'DELETE');
+      if (!res) return;  // ошибку уже показал api()
       loadDeals();
       toast('Сделка удалена');
     }
@@ -1004,7 +1020,8 @@
     }
 
     async function deleteTask(id) {
-      await api(`/tasks/${id}`, 'DELETE');
+      const res = await api(`/tasks/${id}`, 'DELETE');
+      if (!res) return;  // ошибку уже показал api()
       loadTasks();
       toast('Задача удалена');
     }
