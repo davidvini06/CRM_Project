@@ -84,6 +84,8 @@ ACCESS_TOKEN_EXPIRE_MINUTES=30
 
 `CORS_ORIGINS` — необязательный JSON-список адресов фронта, которым разрешено обращаться к API. По умолчанию `["http://localhost:3000", "http://127.0.0.1:3000"]`. Для продакшена укажи свой домен, например `CORS_ORIGINS=["https://crm.example.com"]`.
 
+`LOG_LEVEL` — уровень логов приложения: `DEBUG`, `INFO`, `WARNING`, `ERROR` или `CRITICAL` (регистр не важен). По умолчанию `INFO`. Меняется в `.env`, например `LOG_LEVEL=DEBUG`, или при запуске: `LOG_LEVEL=DEBUG uvicorn main:app --reload`. Логи самого uvicorn (запуск, access-лог) настраиваются отдельно его флагом `--log-level`.
+
 ### 4. Создать базу данных
 
 ```bash
