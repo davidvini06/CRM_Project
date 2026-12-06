@@ -15,9 +15,9 @@ FORMATTED = "x = 1\ny = [1, 2, 3]\n"
 UNFIXABLE = "print(undefined_name)\n"  # F821: ruff не может исправить сам
 
 
-def run_hook(file_path):
+def run_hook(file_path, project_dir):
     payload = {"tool_name": "Edit", "tool_input": {"file_path": str(file_path)}}
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(PROJECT_ROOT)}
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project_dir)}
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=json.dumps(payload),
@@ -32,7 +32,7 @@ def test_clean_file_is_formatted_and_passes(tmp_path):
     f = tmp_path / "clean.py"
     f.write_text(UNFORMATTED)
 
-    result = run_hook(f)
+    result = run_hook(f, project_dir=tmp_path)
 
     assert result.returncode == 0, result.stderr
     assert f.read_text() == FORMATTED
@@ -42,7 +42,7 @@ def test_unfixable_error_blocks_with_ruff_output(tmp_path):
     f = tmp_path / "broken.py"
     f.write_text(UNFIXABLE)
 
-    result = run_hook(f)
+    result = run_hook(f, project_dir=tmp_path)
 
     assert result.returncode == 2
     assert "F821" in result.stderr
@@ -53,7 +53,7 @@ def test_non_python_file_is_ignored(tmp_path):
     f = tmp_path / "notes.txt"
     f.write_text(UNFIXABLE)
 
-    result = run_hook(f)
+    result = run_hook(f, project_dir=tmp_path)
 
     assert result.returncode == 0
     assert result.stderr == ""
@@ -68,7 +68,20 @@ def test_excluded_migration_is_not_touched(tmp_path):
     f = versions / "0001_old.py"
     f.write_text(UNFORMATTED + UNFIXABLE)
 
-    result = run_hook(f)
+    result = run_hook(f, project_dir=tmp_path)
 
     assert result.returncode == 0, result.stderr
+    assert f.read_text() == UNFORMATTED + UNFIXABLE
+
+
+def test_file_outside_project_is_skipped(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    f = tmp_path / "outside.py"
+    f.write_text(UNFORMATTED + UNFIXABLE)
+
+    result = run_hook(f, project_dir=project)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
     assert f.read_text() == UNFORMATTED + UNFIXABLE
