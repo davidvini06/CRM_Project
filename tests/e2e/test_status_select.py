@@ -56,6 +56,10 @@ def _row(page: Page, record: StatusRecord):
     return row
 
 
+def _is_put_request(record: StatusRecord):
+    return lambda r: r.method == "PUT" and r.url.endswith(f"/{record.section}/{record.id}")
+
+
 def _is_put(record: StatusRecord):
     return lambda r: r.request.method == "PUT" and r.url.endswith(f"/{record.section}/{record.id}")
 
@@ -70,8 +74,25 @@ def test_admin_changes_status(admin_page: Page, e2e_db, make_status_record, kind
     # Подписи — как у бейджа.
     expect(status.locator("option")).to_have_text(["Новая", "В работе", "Завершена"])
 
-    with page.expect_response(_is_put(record)) as response_info:
+    # PUT задерживается: обработчик не отвечает, пока тест сам не отпустит запрос.
+    held: list[Route] = []
+
+    def hold_put(route: Route) -> None:
+        if route.request.method == "PUT":
+            held.append(route)
+        else:
+            route.continue_()
+
+    page.route(lambda url: url.endswith(f"/{record.section}/{record.id}"), hold_put)
+    # Дожидаемся, что PUT ушёл: тогда обработчик маршрута его уже держит.
+    with page.expect_request(_is_put_request(record)):
         status.select_option("in_progress")
+
+    # Запрос ещё в пути — список выключен, второго изменения не сделать.
+    expect(status).to_be_disabled()
+    assert len(held) == 1
+    with page.expect_response(_is_put(record)) as response_info:
+        held[0].continue_()
     response = response_info.value
     assert response.ok
     # PUT несёт только статус.
