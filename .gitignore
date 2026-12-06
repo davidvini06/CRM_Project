@@ -5,3 +5,4 @@ __pycache__/
 .venv/
 .idea/
 .claude/settings.local.json
+test-results/

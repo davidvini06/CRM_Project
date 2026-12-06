@@ -109,7 +109,7 @@ def _prepare_database(db_path: Path, admin_email: str, admin_password: str) -> s
 
 
 @pytest.fixture(scope="session")
-def e2e_servers(tmp_path_factory) -> E2EServers:
+def e2e_servers(tmp_path_factory, pytestconfig) -> E2EServers:
     busy = [port for port in (API_PORT, FRONTEND_PORT) if _port_is_busy(port)]
     if busy:
         pytest.fail(
@@ -120,6 +120,11 @@ def e2e_servers(tmp_path_factory) -> E2EServers:
         )
 
     work_dir = tmp_path_factory.mktemp("e2e")
+    # Логи серверов — в папку артефактов Playwright (--output, по умолчанию test-results),
+    # чтобы CI прикладывал их к упавшему запуску вместе с трейсами. Папку очищает
+    # autouse-фикстура pytest-playwright, а она выполняется раньше этой.
+    log_dir = Path(pytestconfig.getoption("--output")).absolute() / "e2e-logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
     admin_email, admin_password = "admin@e2e.test", "e2e-admin-password"
     db_url = _prepare_database(work_dir / "e2e.db", admin_email, admin_password)
 
@@ -137,7 +142,7 @@ def e2e_servers(tmp_path_factory) -> E2EServers:
             [python, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(API_PORT)],
             API_PORT,
             env,
-            work_dir,
+            log_dir,
         )
         _start(
             stack,
@@ -154,7 +159,7 @@ def e2e_servers(tmp_path_factory) -> E2EServers:
             ],
             FRONTEND_PORT,
             env,
-            work_dir,
+            log_dir,
         )
         yield E2EServers(
             frontend_url=f"http://localhost:{FRONTEND_PORT}/crm.html",
