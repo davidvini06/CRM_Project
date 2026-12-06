@@ -1,4 +1,5 @@
-from fastapi import Depends, HTTPException, APIRouter
+from fastapi import Depends, HTTPException, APIRouter, Response
+from api.pagination import Pagination, paginate
 from sqlalchemy.orm import Session
 from database import get_db
 from models import Client, Deal, User
@@ -26,10 +27,9 @@ async def create_deal(deal: DealCreate, db: Session = Depends(get_db), user: Use
     return deal_db
 
 @router.get('/', response_model=list[DealResponse])
-async def get_all_deals(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def get_all_deals(response: Response, pagination: Pagination = Depends(), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     await check_permissions(user, 'deals', 'read', db)
-    deals = db.query(Deal).all()
-    return deals
+    return paginate(db.query(Deal), pagination, response, Deal.id)
 
 @router.get('/{id}', response_model=DealResponse)
 async def get_deal(id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):

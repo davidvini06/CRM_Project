@@ -17,6 +17,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["X-Total-Count"],  # фронт читает общее количество для пагинации
 )
 
 app.include_router(auth_router)

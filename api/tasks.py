@@ -1,4 +1,5 @@
-from fastapi import Depends, HTTPException, APIRouter
+from fastapi import Depends, HTTPException, APIRouter, Response
+from api.pagination import Pagination, paginate
 from sqlalchemy.orm import Session
 
 from auth.dependencies import get_current_user, check_permissions
@@ -26,10 +27,9 @@ async def create_task(task: TaskCreate, user: User = Depends(get_current_user), 
     return task_db
 
 @router.get('/', response_model=list[TaskResponse])
-async def get_all_tasks(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def get_all_tasks(response: Response, pagination: Pagination = Depends(), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     await check_permissions(user, 'tasks', 'read', db)
-    tasks_db = db.query(Task).all()
-    return tasks_db
+    return paginate(db.query(Task), pagination, response, Task.id)
 
 @router.get('/{id}', response_model=TaskResponse)
 async def get_task(id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):

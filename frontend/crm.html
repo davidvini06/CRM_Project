@@ -321,6 +321,25 @@
       font-size: 13px;
     }
 
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .pager:empty {
+      display: none;
+    }
+
+    .btn:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+
     /* modal */
     .modal-overlay {
       position: fixed;
@@ -508,6 +527,7 @@
               </tbody>
             </table>
           </div>
+          <div class="pager" id="clients-pager"></div>
         </section>
 
         <!-- DEALS -->
@@ -535,6 +555,7 @@
               </tbody>
             </table>
           </div>
+          <div class="pager" id="deals-pager"></div>
         </section>
 
         <!-- USERS -->
@@ -562,6 +583,7 @@
               </tbody>
             </table>
           </div>
+          <div class="pager" id="users-pager"></div>
         </section>
 
         <!-- TASKS -->
@@ -589,6 +611,7 @@
               </tbody>
             </table>
           </div>
+          <div class="pager" id="tasks-pager"></div>
         </section>
 
       </main>
@@ -808,6 +831,63 @@
       return res.json();
     }
 
+    // ── PAGINATION ──
+    const PAGE_SIZE = 20;
+    const currentPage = { clients: 0, deals: 0, tasks: 0, users: 0 };
+
+    // GET списка одной страницы. Возвращает { items, total } или null при ошибке.
+    async function apiPage(path, page, limit = PAGE_SIZE) {
+      const res = await fetch(`${API}${path}?skip=${page * limit}&limit=${limit}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.status === 401) { doLogout(); return null; }
+      if (res.status === 403) { toast('У вас нет прав на это действие', true); return null; }
+      if (!res.ok) { toast('Что-то пошло не так', true); return null; }
+      const items = await res.json();
+      const total = parseInt(res.headers.get('X-Total-Count'), 10);
+      return { items, total: Number.isNaN(total) ? items.length : total };
+    }
+
+    // Загружает страницу раздела; если после удаления страница опустела — откатывается назад.
+    async function loadPage(name, path) {
+      let data = await apiPage(path, currentPage[name]);
+      while (data && !data.items.length && currentPage[name] > 0) {
+        currentPage[name] = Math.max(0, Math.ceil(data.total / PAGE_SIZE) - 1);
+        data = await apiPage(path, currentPage[name]);
+      }
+      renderPager(name, data ? data.total : 0);
+      return data ? data.items : null;
+    }
+
+    function renderPager(name, total) {
+      const pager = document.getElementById(name + '-pager');
+      pager.replaceChildren();
+      if (total <= PAGE_SIZE) return;
+
+      const page = currentPage[name];
+      const pages = Math.ceil(total / PAGE_SIZE);
+      const loaders = { clients: loadClients, deals: loadDeals, tasks: loadTasks, users: loadUsers };
+
+      const prev = document.createElement('button');
+      prev.className = 'btn ghost sm';
+      prev.textContent = '← Назад';
+      prev.disabled = page === 0;
+      prev.onclick = () => { currentPage[name]--; loaders[name](); };
+
+      const info = document.createElement('span');
+      const from = page * PAGE_SIZE + 1;
+      const to = Math.min((page + 1) * PAGE_SIZE, total);
+      info.textContent = `${from}–${to} из ${total}`;
+
+      const next = document.createElement('button');
+      next.className = 'btn ghost sm';
+      next.textContent = 'Вперёд →';
+      next.disabled = page >= pages - 1;
+      next.onclick = () => { currentPage[name]++; loaders[name](); };
+
+      pager.append(prev, info, next);
+    }
+
     // ── NAV ──
     function showSection(name, el) {
       ['users','clients','deals','tasks'].forEach(s => {
@@ -824,7 +904,7 @@
 
     // ── CLIENTS ──
     async function loadClients() {
-      const data = await api('/clients/');
+      const data = await loadPage('clients', '/clients/');
       const tbody = document.getElementById('clients-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет клиентов — добавьте первого</div></td></tr>';
@@ -860,7 +940,7 @@
 
     // ── DEALS ──
     async function loadDeals() {
-      const data = await api('/deals/');
+      const data = await loadPage('deals', '/deals/');
       const tbody = document.getElementById('deals-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет сделок — добавьте первую</div></td></tr>';
@@ -896,7 +976,7 @@
 
     // ── TASKS ──
     async function loadTasks() {
-      const data = await api('/tasks/');
+      const data = await loadPage('tasks', '/tasks/');
       const tbody = document.getElementById('tasks-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет задач — добавьте первую</div></td></tr>';
@@ -933,9 +1013,7 @@
     const roleNames = { 1: 'Admin', 2: 'Manager', 3: 'Executor', 4: 'Need Assignment' };
 
     async function loadUsers() {
-      const data = await api('/users/');
-      console.log('users data:', data);
-      console.log('tbody:', document.getElementById('users-tbody'));
+      const data = await loadPage('users', '/users/');
       const tbody = document.getElementById('users-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state">Нет пользователей</div></td></tr>';
@@ -995,7 +1073,8 @@
     });
 
     async function populateClientSelect() {
-      const data = await api('/clients/');
+      const page = await apiPage('/clients/', 0, 100);  // 100 — максимум API
+      const data = page && page.items;
       const sel = document.getElementById('d-client');
       sel.innerHTML = data ? data.map(c =>
         `<option value="${esc(c.id)}">${esc(c.firstname)} ${esc(c.lastname)}</option>`
@@ -1003,7 +1082,8 @@
     }
 
     async function populateDealSelect() {
-      const data = await api('/deals/');
+      const page = await apiPage('/deals/', 0, 100);  // 100 — максимум API
+      const data = page && page.items;
       const sel = document.getElementById('t-deal');
       sel.innerHTML = data ? data.map(d =>
         `<option value="${esc(d.id)}">${esc(d.title)}</option>`
