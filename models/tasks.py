@@ -5,6 +5,8 @@ from database import Base
 from sqlalchemy.orm import mapped_column, Mapped
 from sqlalchemy import ForeignKey
 
+from models.types import UTCDateTime, utc_now
+
 class TaskStatus(Enum):
     NEW = "new"
     IN_PROGRESS = "in_progress"
@@ -20,7 +22,8 @@ class Task(Base):
     description: Mapped[str]
     status: Mapped[TaskStatus]
     updated_at: Mapped[datetime] = mapped_column(
-        default=datetime.now,
-        onupdate=datetime.now
+        UTCDateTime,
+        default=utc_now,
+        onupdate=utc_now
     )
-    created_at: Mapped[datetime] = mapped_column(default=datetime.now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
