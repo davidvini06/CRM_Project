@@ -17,6 +17,11 @@ class Pagination:
 
 
 def paginate(query: SAQuery, pagination: Pagination, response: Response, order_by) -> list:
-    """Возвращает одну страницу, общее количество кладёт в заголовок X-Total-Count."""
+    """Возвращает одну страницу, общее количество кладёт в заголовок X-Total-Count.
+
+    Все списки отдают новые записи первыми: order_by — колонка, растущая со временем
+    (id), сортировка по ней всегда по убыванию. Направление задано здесь, а не в вызовах,
+    чтобы все эндпоинты вели себя одинаково и новый список не мог про это забыть.
+    """
     response.headers[TOTAL_COUNT_HEADER] = str(query.count())
-    return query.order_by(order_by).offset(pagination.skip).limit(pagination.limit).all()
+    return query.order_by(order_by.desc()).offset(pagination.skip).limit(pagination.limit).all()
