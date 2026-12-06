@@ -1,15 +1,16 @@
 import logging
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
-from auth.router import router as auth_router
-from api.users import router as user_router
+
 from api.clients import router as client_router
 from api.deals import router as deals_router
-from api.tasks import router as task_router
 from api.permissions import router as permissions_router
-from fastapi.middleware.cors import CORSMiddleware
+from api.tasks import router as task_router
+from api.users import router as user_router
+from auth.router import router as auth_router
 from config import settings
 from logging_config import setup_logging
 
@@ -29,7 +30,6 @@ app.add_middleware(
 )
 
 
-
 @app.exception_handler(IntegrityError)
 async def integrity_error_handler(request: Request, exc: IntegrityError):
     # Страховка на случай гонок: явные проверки в эндпоинтах дают более точные ответы,
@@ -45,4 +45,3 @@ app.include_router(client_router)
 app.include_router(deals_router)
 app.include_router(task_router)
 app.include_router(permissions_router)
-

@@ -1,6 +1,8 @@
-from database import Base
-from sqlalchemy.orm import mapped_column, Mapped
 from sqlalchemy import ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column
+
+from database import Base
+
 
 class Client(Base):
     __tablename__ = "clients"

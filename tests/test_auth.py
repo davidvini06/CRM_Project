@@ -1,8 +1,14 @@
 def test_register_and_login(client):
-    resp = client.post("/register", json={
-        "firstname": "Anna", "lastname": "K", "email": "anna@example.com",
-        "password": "secret123", "password_confirm": "secret123",
-    })
+    resp = client.post(
+        "/register",
+        json={
+            "firstname": "Anna",
+            "lastname": "K",
+            "email": "anna@example.com",
+            "password": "secret123",
+            "password_confirm": "secret123",
+        },
+    )
     assert resp.status_code == 200
     assert "hashed_password" not in resp.json()
 
@@ -12,10 +18,16 @@ def test_register_and_login(client):
 
 
 def test_register_password_mismatch(client):
-    resp = client.post("/register", json={
-        "firstname": "Anna", "lastname": "K", "email": "anna@example.com",
-        "password": "secret123", "password_confirm": "other",
-    })
+    resp = client.post(
+        "/register",
+        json={
+            "firstname": "Anna",
+            "lastname": "K",
+            "email": "anna@example.com",
+            "password": "secret123",
+            "password_confirm": "other",
+        },
+    )
     assert resp.status_code == 400
     assert resp.json()["detail"] == "Passwords do not match"
 

@@ -1,4 +1,5 @@
 """Права доступа должны совпадать с таблицей ролей из README."""
+
 import pytest
 
 from models import AccessRoleRule, Role
@@ -9,8 +10,9 @@ def test_executor_cannot_promote_himself_to_admin(client, db, make_user, auth):
     executor = make_user("executor")
     admin_role = db.query(Role).filter(Role.name == "admin").one()
 
-    resp = client.patch(f"/users/{executor.id}", json={"role_id": admin_role.id},
-                        headers=auth(executor))
+    resp = client.patch(
+        f"/users/{executor.id}", json={"role_id": admin_role.id}, headers=auth(executor)
+    )
 
     assert resp.status_code == 403
     db.refresh(executor)
@@ -52,8 +54,9 @@ def test_admin_can_change_role(client, db, make_user, auth):
     newbie = make_user("need_assignment")
     manager_role = db.query(Role).filter(Role.name == "manager").one()
 
-    resp = client.patch(f"/users/{newbie.id}", json={"role_id": manager_role.id},
-                        headers=auth(admin))
+    resp = client.patch(
+        f"/users/{newbie.id}", json={"role_id": manager_role.id}, headers=auth(admin)
+    )
 
     assert resp.status_code == 200
     assert resp.json()["role_id"] == manager_role.id
@@ -89,8 +92,9 @@ def test_admin_cannot_change_own_role(client, db, make_user, auth):
     admin_role_id = admin.role_id
     executor_role = db.query(Role).filter(Role.name == "executor").one()
 
-    resp = client.patch(f"/users/{admin.id}", json={"role_id": executor_role.id},
-                        headers=auth(admin))
+    resp = client.patch(
+        f"/users/{admin.id}", json={"role_id": executor_role.id}, headers=auth(admin)
+    )
 
     assert resp.status_code == 400
     db.refresh(admin)
@@ -102,8 +106,9 @@ def test_admin_can_deactivate_and_change_role_of_other_user(client, db, make_use
     other = make_user("manager")
     executor_role = db.query(Role).filter(Role.name == "executor").one()
 
-    resp = client.patch(f"/users/{other.id}", json={"role_id": executor_role.id},
-                        headers=auth(admin))
+    resp = client.patch(
+        f"/users/{other.id}", json={"role_id": executor_role.id}, headers=auth(admin)
+    )
     assert resp.status_code == 200
     assert resp.json()["role_id"] == executor_role.id
 

@@ -10,6 +10,7 @@ bcrypt<4.1
 pydantic-settings
 python-multipart
 
-# тесты
+# тесты и линтер
 pytest
 httpx
+ruff==0.17.6

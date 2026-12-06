@@ -8,10 +8,12 @@ class CreateClient(BaseModel):
     phone: str
     assigned_to: int | None = None  # по умолчанию — текущий пользователь
 
+
 class UpdateClient(BaseModel):
     firstname: str | None = None
     lastname: str | None = None
     assigned_to: int | None = None
+
 
 class ClientResponse(BaseModel):
     id: int

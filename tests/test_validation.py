@@ -1,4 +1,5 @@
 """JWT на PyJWT и валидация входных данных."""
+
 import base64
 import json
 import sys
@@ -15,8 +16,10 @@ def _b64(data: dict) -> str:
 
 # ── JWT ──
 
+
 def test_auth_does_not_use_python_jose():
     import auth.token  # noqa: F401
+
     assert "jose" not in sys.modules
 
 
@@ -46,14 +49,22 @@ def test_token_with_tampered_payload_is_rejected(client, make_user):
 
 
 def test_garbage_token_is_rejected(client):
-    assert client.get("/clients/", headers={"Authorization": "Bearer not-a-token"}).status_code == 401
+    assert (
+        client.get("/clients/", headers={"Authorization": "Bearer not-a-token"}).status_code == 401
+    )
 
 
 # ── email и пароль ──
 
+
 def _register(client, **overrides):
-    body = {"firstname": "Anna", "lastname": "K", "email": "anna@example.com",
-            "password": "secret123", "password_confirm": "secret123"}
+    body = {
+        "firstname": "Anna",
+        "lastname": "K",
+        "email": "anna@example.com",
+        "password": "secret123",
+        "password_confirm": "secret123",
+    }
     body.update(overrides)
     return client.post("/register", json=body)
 
@@ -73,20 +84,27 @@ def test_register_accepts_8_char_password(client):
 
 def test_create_client_rejects_invalid_email(client, make_user, auth):
     admin = make_user("admin")
-    resp = client.post("/clients/", json={"firstname": "A", "lastname": "B", "email": "nope",
-                                          "phone": "+71"}, headers=auth(admin))
+    resp = client.post(
+        "/clients/",
+        json={"firstname": "A", "lastname": "B", "email": "nope", "phone": "+71"},
+        headers=auth(admin),
+    )
     assert resp.status_code == 422
 
 
 # ── SECRET_KEY ──
 
+
 def test_short_secret_key_is_rejected():
     from pydantic import ValidationError
+
     from config import Settings
+
     with pytest.raises(ValidationError, match="SECRET_KEY"):
         Settings(DATABASE_URL="sqlite://", SECRET_KEY="k" * 31)
 
 
 def test_32_char_secret_key_is_accepted():
     from config import Settings
+
     assert Settings(DATABASE_URL="sqlite://", SECRET_KEY="k" * 32).SECRET_KEY == "k" * 32

@@ -1,0 +1,6 @@
+# Коммиты, которые git blame пропускает: массовое форматирование, без изменений логики.
+# GitHub учитывает файл сам; локально включить один раз:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Apply ruff format
+b8d5e81c4d51e1732389ab1918ca036f3aeb71e4

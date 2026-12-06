@@ -11,6 +11,7 @@ class DealCreate(BaseModel):
     status: DealStatus = DealStatus.NEW
     assigned_to: int | None = None  # по умолчанию — текущий пользователь
 
+
 class DealResponse(BaseModel):
     id: int
     client_id: int
@@ -21,8 +22,8 @@ class DealResponse(BaseModel):
     assigned_to: int
     model_config = ConfigDict(from_attributes=True)
 
+
 class DealUpdate(BaseModel):
     title: str | None = None
     client_id: int | None = None
     status: DealStatus | None = None
-

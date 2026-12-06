@@ -1,4 +1,5 @@
 """Списки отдаются постранично: ?skip=&limit=, общее количество — в заголовке X-Total-Count."""
+
 import pytest
 
 from models import Client, Deal, Task
@@ -9,8 +10,16 @@ from models.tasks import TaskStatus
 @pytest.fixture
 def five_clients(db, make_user):
     owner = make_user("manager")
-    clients = [Client(firstname=f"Client{i}", lastname="Test", email=f"c{i}@example.com",
-                      phone=f"+7000000000{i}", assigned_to=owner.id) for i in range(5)]
+    clients = [
+        Client(
+            firstname=f"Client{i}",
+            lastname="Test",
+            email=f"c{i}@example.com",
+            phone=f"+7000000000{i}",
+            assigned_to=owner.id,
+        )
+        for i in range(5)
+    ]
     db.add_all(clients)
     db.commit()
     return clients
@@ -34,8 +43,18 @@ def test_last_page_is_partial(client, make_user, auth, five_clients):
 
 def test_default_limit_is_applied(client, db, make_user, auth):
     owner = make_user("manager")
-    db.add_all([Client(firstname=f"C{i}", lastname="T", email=f"d{i}@example.com",
-                       phone=f"+71{i:09d}", assigned_to=owner.id) for i in range(60)])
+    db.add_all(
+        [
+            Client(
+                firstname=f"C{i}",
+                lastname="T",
+                email=f"d{i}@example.com",
+                phone=f"+71{i:09d}",
+                assigned_to=owner.id,
+            )
+            for i in range(60)
+        ]
+    )
     db.commit()
 
     resp = client.get("/clients/", headers=auth(owner))
@@ -52,12 +71,28 @@ def test_invalid_pagination_params_rejected(client, make_user, auth, query):
 
 def test_deals_tasks_users_are_paginated(client, db, make_user, auth, sample_deal):
     admin = make_user("admin")
-    db.add_all([Deal(client_id=sample_deal.client_id, title="Вторая", status=DealStatus.NEW,
-                     assigned_to=admin.id),
-                Task(deal_id=sample_deal.id, assigned_to_id=admin.id, description="t1",
-                     status=TaskStatus.NEW),
-                Task(deal_id=sample_deal.id, assigned_to_id=admin.id, description="t2",
-                     status=TaskStatus.NEW)])
+    db.add_all(
+        [
+            Deal(
+                client_id=sample_deal.client_id,
+                title="Вторая",
+                status=DealStatus.NEW,
+                assigned_to=admin.id,
+            ),
+            Task(
+                deal_id=sample_deal.id,
+                assigned_to_id=admin.id,
+                description="t1",
+                status=TaskStatus.NEW,
+            ),
+            Task(
+                deal_id=sample_deal.id,
+                assigned_to_id=admin.id,
+                description="t2",
+                status=TaskStatus.NEW,
+            ),
+        ]
+    )
     db.commit()
 
     for path, total in [("/deals/", "2"), ("/tasks/", "2"), ("/users/", "2")]:

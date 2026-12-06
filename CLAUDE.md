@@ -11,6 +11,7 @@ FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL, JWT-авторизация, ф�
 
 ## Команды
 - Тесты: `pytest`
+- Линтер: `ruff check .` (автоисправление — `ruff check --fix .`), форматирование: `ruff format .`
 - Сервер: `uvicorn main:app --reload`
 - Миграции: `alembic revision --autogenerate -m "..."`, затем `alembic upgrade head`
 

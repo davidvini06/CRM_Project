@@ -1,9 +1,10 @@
-from fastapi.security import OAuth2PasswordBearer
 from fastapi import Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
+
 import models
 from auth.token import decode_token
 from database import get_db
-from sqlalchemy.orm import Session
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
 
@@ -27,10 +28,14 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
 
 
 async def check_permissions(user, resource: str, action: str, db: Session):
-    rule = db.query(models.AccessRoleRule).filter(
-        models.AccessRoleRule.resource == resource,
-        models.AccessRoleRule.role_id == user.role_id,
-    ).first()
-    if not rule or not getattr(rule, f'can_{action}'):
+    rule = (
+        db.query(models.AccessRoleRule)
+        .filter(
+            models.AccessRoleRule.resource == resource,
+            models.AccessRoleRule.role_id == user.role_id,
+        )
+        .first()
+    )
+    if not rule or not getattr(rule, f"can_{action}"):
         raise HTTPException(status_code=403, detail="Permission denied")
     return True

@@ -2,11 +2,14 @@
 
 
 def _preflight(client, origin):
-    return client.options("/clients/", headers={
-        "Origin": origin,
-        "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": "Authorization, Content-Type",
-    })
+    return client.options(
+        "/clients/",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Authorization, Content-Type",
+        },
+    )
 
 
 def test_cors_allows_frontend_origin(client):

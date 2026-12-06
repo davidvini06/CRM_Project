@@ -1,4 +1,5 @@
 """Настройка логирования: формат, уровень из LOG_LEVEL, логи uvicorn не трогаем."""
+
 import logging
 import logging.config
 
@@ -64,15 +65,22 @@ def test_setup_logging_keeps_other_root_handlers(root_logger):
 
 def test_app_import_applies_logging_config():
     import main  # noqa: F401 — настройка применяется при импорте приложения
+
     assert len(_our_handlers(logging.getLogger())) == 1
 
 
 def test_uvicorn_loggers_are_untouched(root_logger):
     from uvicorn.config import LOGGING_CONFIG
+
     logging.config.dictConfig(LOGGING_CONFIG)
-    before = {name: (logging.getLogger(name).handlers[:], logging.getLogger(name).propagate,
-                     logging.getLogger(name).level)
-              for name in ("uvicorn", "uvicorn.error", "uvicorn.access")}
+    before = {
+        name: (
+            logging.getLogger(name).handlers[:],
+            logging.getLogger(name).propagate,
+            logging.getLogger(name).level,
+        )
+        for name in ("uvicorn", "uvicorn.error", "uvicorn.access")
+    }
 
     setup_logging("DEBUG")
 
@@ -85,13 +93,16 @@ def test_uvicorn_loggers_are_untouched(root_logger):
 
 # ── настройка LOG_LEVEL ──
 
+
 def _settings(**kw):
     return Settings(DATABASE_URL="sqlite://", SECRET_KEY="k" * 32, **kw)
 
 
 def test_log_level_default_is_info(monkeypatch):
     monkeypatch.delenv("LOG_LEVEL", raising=False)
-    assert Settings(DATABASE_URL="sqlite://", SECRET_KEY="k" * 32, _env_file=None).LOG_LEVEL == "INFO"
+    assert (
+        Settings(DATABASE_URL="sqlite://", SECRET_KEY="k" * 32, _env_file=None).LOG_LEVEL == "INFO"
+    )
 
 
 def test_log_level_is_case_insensitive():
