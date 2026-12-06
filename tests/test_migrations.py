@@ -105,13 +105,15 @@ def test_add_updated_at_on_non_empty_tables(migration_db, monkeypatch):
     command.upgrade(cfg, "head")
 
     with engine.connect() as conn:
-        deal_updated = conn.execute(text("SELECT updated_at FROM deals WHERE id = 1")).scalar()
-        task_updated = conn.execute(text("SELECT updated_at FROM tasks WHERE id = 1")).scalar()
+        deal = conn.execute(text("SELECT created_at, updated_at FROM deals WHERE id = 1")).one()
+        task = conn.execute(text("SELECT created_at, updated_at FROM tasks WHERE id = 1")).one()
     engine.dispose()
 
-    # у старых строк updated_at заполняется значением created_at
-    assert str(deal_updated).startswith("2026-01-01 10:00:00")
-    assert str(task_updated).startswith("2026-01-02 10:00:00")
+    # У старых строк updated_at заполняется значением created_at. Сравниваем колонки
+    # между собой, а не со строкой: на PostgreSQL после head это timestamptz, и его
+    # текстовый вид зависит от часового пояса сессии (в CI — UTC).
+    assert deal.updated_at == deal.created_at
+    assert task.updated_at == task.created_at
 
 
 TZ_REVISION = "902ec3aaeb1c"  # timestamps_with_timezone
