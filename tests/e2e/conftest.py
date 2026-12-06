@@ -216,7 +216,7 @@ def e2e_db(_e2e_engine) -> Session:
 def make_e2e_user(e2e_db):
     """Создаёт пользователя с ролью role_name напрямую в базе сессии."""
 
-    def _make(role_name: str) -> E2EUser:
+    def _make(role_name: str, *, is_active: bool = True) -> E2EUser:
         suffix = unique_suffix()
         email = f"{role_name}-{suffix}@e2e.test"
         password = f"e2e-password-{suffix}"
@@ -227,7 +227,7 @@ def make_e2e_user(e2e_db):
             email=email,
             hashed_password=hash_password(password),
             role_id=role.id,
-            is_active=True,
+            is_active=is_active,
         )
         e2e_db.add(user)
         e2e_db.commit()
