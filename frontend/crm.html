@@ -896,6 +896,11 @@
       return `<td><button class="btn danger sm" onclick="askDeleteRecord('${section}', ${Number(id)})">Удалить</button></td>`;
     }
 
+    // Призыв «добавьте…» — только тому, кто может добавлять.
+    function emptyText(section, text, callToAction) {
+      return hasPermission(section, 'create') ? `${text} — ${callToAction}` : text;
+    }
+
     function columnCount(section) {
       return hasPermission(section, 'delete') ? 4 : 3;
     }
@@ -1036,7 +1041,7 @@
       loadedById.clients = new Map((data || []).map(item => [item.id, item]));
       const tbody = document.getElementById('clients-tbody');
       if (!data || !data.length) {
-        tbody.innerHTML = `<tr><td colspan="${columnCount('clients')}"><div class="empty-state">Нет клиентов — добавьте первого</div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${columnCount('clients')}"><div class="empty-state">${emptyText('clients', 'Нет клиентов', 'добавьте первого')}</div></td></tr>`;
         return;
       }
       tbody.innerHTML = data.map(c => `
@@ -1074,7 +1079,7 @@
       loadedById.deals = new Map((data || []).map(item => [item.id, item]));
       const tbody = document.getElementById('deals-tbody');
       if (!data || !data.length) {
-        tbody.innerHTML = `<tr><td colspan="${columnCount('deals')}"><div class="empty-state">Нет сделок — добавьте первую</div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${columnCount('deals')}"><div class="empty-state">${emptyText('deals', 'Нет сделок', 'добавьте первую')}</div></td></tr>`;
         return;
       }
       const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
@@ -1113,7 +1118,7 @@
       loadedById.tasks = new Map((data || []).map(item => [item.id, item]));
       const tbody = document.getElementById('tasks-tbody');
       if (!data || !data.length) {
-        tbody.innerHTML = `<tr><td colspan="${columnCount('tasks')}"><div class="empty-state">Нет задач — добавьте первую</div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${columnCount('tasks')}"><div class="empty-state">${emptyText('tasks', 'Нет задач', 'добавьте первую')}</div></td></tr>`;
         return;
       }
       const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from models import Client, Deal, Task, User
 from models.tasks import TaskStatus
@@ -68,6 +68,27 @@ def test_executor_sees_no_add_and_no_delete(page: Page, e2e_servers, make_e2e_us
     login(page, e2e_servers, executor.email, executor.password)
 
     _check_buttons(page, section_rows, can_add=False, can_delete=False)
+
+    # Пустые таблицы: общая база не пустая, поэтому списки подменяются пустым ответом.
+    page.route("**/clients/?*", _empty_list)
+    page.route("**/deals/?*", _empty_list)
+    page.route("**/tasks/?*", _empty_list)
+    for row, empty_text in zip(section_rows, ["Нет клиентов", "Нет сделок", "Нет задач"]):
+        page.locator(".nav-item", has_text=row.nav_title).click()
+        # Без права create — без призыва «добавьте…».
+        expect(page.locator(f"#{row.section}-tbody .empty-state")).to_have_text(empty_text)
+
+
+def _empty_list(route: Route) -> None:
+    """Пустая страница списка; заголовки CORS — как у бэкенда (фронт на другом порту)."""
+    route.fulfill(
+        json=[],
+        headers={
+            "Access-Control-Allow-Origin": route.request.headers.get("origin", "*"),
+            "Access-Control-Expose-Headers": "X-Total-Count",
+            "X-Total-Count": "0",
+        },
+    )
 
 
 def test_manager_sees_add_but_no_delete(page: Page, e2e_servers, make_e2e_user, section_rows):
