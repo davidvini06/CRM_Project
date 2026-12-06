@@ -2,6 +2,10 @@
 
 Порты фиксированные: фронт ходит в API по зашитому адресу http://localhost:8000,
 а CORS разрешён только для http://localhost:3000.
+
+Серверы и база общие на всю сессию. Поэтому каждый тест создаёт свои данные
+с уникальным суффиксом (unique_suffix) и проверяет только их — тогда тесты
+не зависят друг от друга и от порядка запуска.
 """
 
 import os
@@ -9,17 +13,20 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import Page, expect
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from auth.password import hash_password
 from database import Base
-from models import Role, User
+from models import Client, Deal, Role, User
+from models.deals import DealStatus
 from seed import seed
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +41,24 @@ class E2EServers:
     frontend_url: str
     admin_email: str
     admin_password: str
+    db_url: str
+
+
+@dataclass(frozen=True)
+class E2EUser:
+    id: int
+    email: str
+    password: str
+
+
+@dataclass(frozen=True)
+class E2EDeal:
+    id: int
+    title: str
+
+
+def unique_suffix() -> str:
+    return uuid.uuid4().hex[:8]
 
 
 def _port_is_busy(port: int) -> bool:
@@ -165,4 +190,93 @@ def e2e_servers(tmp_path_factory, pytestconfig) -> E2EServers:
             frontend_url=f"http://localhost:{FRONTEND_PORT}/crm.html",
             admin_email=admin_email,
             admin_password=admin_password,
+            db_url=db_url,
         )
+
+
+@pytest.fixture(scope="session")
+def _e2e_engine(e2e_servers):
+    engine = create_engine(e2e_servers.db_url)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def e2e_db(_e2e_engine) -> Session:
+    """Сессия SQLAlchemy к базе, с которой работают серверы: подготовка данных и проверки.
+
+    Для проверок после действий в браузере запрашивайте значения колонок
+    (select(...)), а не объекты, созданные в этом же тесте: объекты кэшируются в сессии.
+    """
+    with sessionmaker(bind=_e2e_engine, expire_on_commit=False)() as session:
+        yield session
+
+
+@pytest.fixture
+def make_e2e_user(e2e_db):
+    """Создаёт пользователя с ролью role_name напрямую в базе сессии."""
+
+    def _make(role_name: str) -> E2EUser:
+        suffix = unique_suffix()
+        email = f"{role_name}-{suffix}@e2e.test"
+        password = f"e2e-password-{suffix}"
+        role = e2e_db.query(Role).filter(Role.name == role_name).one()
+        user = User(
+            firstname=f"E2E {role_name}",
+            lastname=suffix,
+            email=email,
+            hashed_password=hash_password(password),
+            role_id=role.id,
+            is_active=True,
+        )
+        e2e_db.add(user)
+        e2e_db.commit()
+        return E2EUser(id=user.id, email=email, password=password)
+
+    return _make
+
+
+@pytest.fixture
+def make_e2e_deal(e2e_db, e2e_servers):
+    """Создаёт клиента и сделку (ответственный — админ) напрямую в базе сессии."""
+
+    def _make() -> E2EDeal:
+        suffix = unique_suffix()
+        admin_id = e2e_db.query(User.id).filter(User.email == e2e_servers.admin_email).scalar()
+        client = Client(
+            firstname="E2E",
+            lastname=f"Client {suffix}",
+            email=f"client-{suffix}@example.com",
+            phone=f"+7{uuid.uuid4().int % 10**10:010d}",
+            assigned_to=admin_id,
+        )
+        e2e_db.add(client)
+        e2e_db.flush()
+        deal = Deal(
+            title=f"E2E deal {suffix}",
+            client_id=client.id,
+            status=DealStatus.NEW,
+            assigned_to=admin_id,
+        )
+        e2e_db.add(deal)
+        e2e_db.commit()
+        return E2EDeal(id=deal.id, title=deal.title)
+
+    return _make
+
+
+def login(page: Page, servers: E2EServers, email: str, password: str) -> None:
+    page.goto(servers.frontend_url)
+    page.locator("#login-email").fill(email)
+    page.locator("#login-password").fill(password)
+    page.get_by_role("button", name="Войти", exact=True).click()
+    expect(page.locator("#app")).to_be_visible()
+
+
+@pytest.fixture
+def admin_page(page: Page, e2e_servers) -> Page:
+    """Страница с залогиненным админом, права уже загружены."""
+    login(page, e2e_servers, e2e_servers.admin_email, e2e_servers.admin_password)
+    # «Пользователи» появляются только после ответа /permissions: интерфейс готов.
+    expect(page.locator("#nav-users")).to_be_visible()
+    return page
