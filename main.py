@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
@@ -9,6 +11,8 @@ from api.tasks import router as task_router
 from api.permissions import router as permissions_router
 from fastapi.middleware.cors import CORSMiddleware
 from config import settings
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
@@ -28,6 +32,8 @@ app.add_middleware(
 async def integrity_error_handler(request: Request, exc: IntegrityError):
     # Страховка на случай гонок: явные проверки в эндпоинтах дают более точные ответы,
     # но если ограничение БД всё же сработало — это конфликт данных, а не 500.
+    # Детали БД пишем только в лог, клиенту отдаём общий ответ.
+    logger.warning("IntegrityError on %s %s", request.method, request.url.path, exc_info=exc)
     return JSONResponse(status_code=409, content={"detail": "Conflict with existing data"})
 
 
