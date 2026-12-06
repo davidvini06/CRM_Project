@@ -45,4 +45,3 @@ app.include_router(client_router)
 app.include_router(deals_router)
 app.include_router(task_router)
 app.include_router(permissions_router)
-import os
