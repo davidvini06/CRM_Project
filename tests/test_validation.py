@@ -82,6 +82,26 @@ def test_register_accepts_8_char_password(client):
     assert _register(client, password="12345678", password_confirm="12345678").status_code == 200
 
 
+def test_register_accepts_72_byte_password(client):
+    password = "ж" * 36  # 72 байта в UTF-8 — ровно предел bcrypt
+    assert _register(client, password=password, password_confirm=password).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "a" * 73,
+        "ж" * 37,  # 37 символов, но 74 байта: предел считается в байтах, а не в символах
+    ],
+    ids=["73-ascii", "37-cyrillic"],
+)
+def test_register_rejects_password_longer_than_72_bytes(client, password):
+    resp = _register(client, password=password, password_confirm=password)
+
+    assert resp.status_code == 422
+    assert "72 bytes" in resp.text
+
+
 def test_create_client_rejects_invalid_email(client, make_user, auth):
     admin = make_user("admin")
     resp = client.post(

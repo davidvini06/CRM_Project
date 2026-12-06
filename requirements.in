@@ -1,4 +1,4 @@
-# Рабочие зависимости приложения. После правки: pip-compile requirements.in
+# Рабочие зависимости приложения. После правки: pip-compile --strip-extras requirements.in
 fastapi>=0.115
 uvicorn[standard]
 sqlalchemy>=2.0
@@ -6,7 +6,6 @@ alembic
 psycopg2-binary
 PyJWT
 email-validator
-passlib[bcrypt]
-bcrypt<4.1
+bcrypt
 pydantic-settings
 python-multipart
