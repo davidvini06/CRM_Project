@@ -76,3 +76,17 @@ def test_create_client_rejects_invalid_email(client, make_user, auth):
     resp = client.post("/clients/", json={"firstname": "A", "lastname": "B", "email": "nope",
                                           "phone": "+71"}, headers=auth(admin))
     assert resp.status_code == 422
+
+
+# ── SECRET_KEY ──
+
+def test_short_secret_key_is_rejected():
+    from pydantic import ValidationError
+    from config import Settings
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings(DATABASE_URL="sqlite://", SECRET_KEY="k" * 31)
+
+
+def test_32_char_secret_key_is_accepted():
+    from config import Settings
+    assert Settings(DATABASE_URL="sqlite://", SECRET_KEY="k" * 32).SECRET_KEY == "k" * 32

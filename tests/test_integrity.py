@@ -16,14 +16,14 @@ def _client_body(**overrides):
 # ── драйвер PostgreSQL ──
 
 def test_postgres_url_uses_installed_psycopg2_driver():
-    settings = Settings(DATABASE_URL="postgresql://u:p@localhost:5432/crmdb", SECRET_KEY="x")
+    settings = Settings(DATABASE_URL="postgresql://u:p@localhost:5432/crmdb", SECRET_KEY="k" * 32)
 
     assert settings.DATABASE_URL.startswith("postgresql+psycopg2://")
     create_engine(settings.DATABASE_URL)  # падает, если драйвер не установлен
 
 
 def test_explicit_driver_in_url_is_kept():
-    settings = Settings(DATABASE_URL="postgresql+psycopg://u:p@localhost/db", SECRET_KEY="x")
+    settings = Settings(DATABASE_URL="postgresql+psycopg://u:p@localhost/db", SECRET_KEY="k" * 32)
     assert settings.DATABASE_URL == "postgresql+psycopg://u:p@localhost/db"
 
 

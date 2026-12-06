@@ -1,10 +1,12 @@
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     DATABASE_URL: str
-    SECRET_KEY: str
+    # Ключ подписи JWT. Для HS256 нужно не меньше 32 байт (RFC 7518, 3.2),
+    # иначе ключ подбирается перебором и токены можно подделать.
+    SECRET_KEY: str = Field(min_length=32)
     ALGORITHM: str = 'HS256'
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     # Адреса фронта, с которых браузеру разрешено ходить в API.
