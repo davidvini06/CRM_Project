@@ -13,4 +13,4 @@ python-multipart
 # тесты и линтер
 pytest
 httpx
-ruff
+ruff==0.17.6
