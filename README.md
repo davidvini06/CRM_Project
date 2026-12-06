@@ -145,6 +145,34 @@ python3 -m http.server 3000
 pytest
 ```
 
+Обычный `pytest` E2E-тесты не запускает (маркер `e2e` исключён в `pyproject.toml`).
+
+### E2E-тесты (Playwright)
+
+Браузерные тесты в `tests/e2e/`. Фикстура сама создаёт временную SQLite-базу с ролями и админом, поднимает бэкенд на `:8000` и фронт на `:3000`, а после тестов их останавливает. Порты фиксированные: фронт ходит в API по адресу `http://localhost:8000`, а CORS разрешён для `http://localhost:3000`. Поэтому перед запуском остановите свой dev-сервер, иначе тесты сообщат, что порт занят.
+
+Один раз — поставить браузер (pytest-playwright уже есть в `requirements-dev.txt`):
+
+```bash
+playwright install chromium
+```
+
+Запуск:
+
+```bash
+pytest -m e2e                 # без окна браузера
+pytest -m e2e --headed        # с окном браузера
+```
+
+Трейсы и скриншоты упавших тестов (так запускает CI):
+
+```bash
+pytest -m e2e --tracing retain-on-failure --screenshot only-on-failure --output test-results
+playwright show-trace test-results/<папка теста>/trace.zip
+```
+
+В CI при падении E2E эти файлы прикладываются к запуску как artifact `playwright-test-results`.
+
 Линтер и форматтер — [ruff](https://docs.astral.sh/ruff/), настройки в `pyproject.toml`:
 
 ```bash

@@ -8,4 +8,8 @@ select = ["E", "F", "W", "I"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+# E2E-тесты (браузер + запущенные серверы) по умолчанию не запускаются: pytest -m e2e
+addopts = "-q -m 'not e2e'"
+markers = [
+    "e2e: браузерные тесты на Playwright, запуск: pytest -m e2e",
+]
