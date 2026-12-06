@@ -80,6 +80,7 @@ ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
 ```
 
+`SECRET_KEY` — ключ подписи JWT, не короче 32 символов. Сгенерировать: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 `CORS_ORIGINS` — необязательный JSON-список адресов фронта, которым разрешено обращаться к API. По умолчанию `["http://localhost:3000", "http://127.0.0.1:3000"]`. Для продакшена укажи свой домен, например `CORS_ORIGINS=["https://crm.example.com"]`.
 

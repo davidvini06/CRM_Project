@@ -2,7 +2,7 @@ import os
 
 # config.Settings читает переменные окружения при импорте — задаём их до импорта приложения.
 os.environ.setdefault("DATABASE_URL", "sqlite://")
-os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-at-least-32-bytes-long")
 
 import pytest
 from fastapi.testclient import TestClient

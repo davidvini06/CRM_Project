@@ -1,10 +1,12 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+PASSWORD_MIN_LENGTH = 8
 
 class UserCreate(BaseModel):
     firstname: str
     lastname: str
-    email: str
-    password: str
+    email: EmailStr
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH)
     password_confirm: str
 
 class UserUpdate(BaseModel):
