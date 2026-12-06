@@ -444,7 +444,7 @@
         <input type="email" id="login-email" placeholder="you@company.com">
         <label>Пароль</label>
         <input type="password" id="login-password" placeholder="••••••••">
-        <div class="error-msg" id="login-error">Неверный email или пароль</div>
+        <div class="error-msg" id="login-error"></div>
         <button class="btn full" onclick="doLogin()">Войти</button>
         <p style="text-align:center;margin-top:16px;color:var(--text-muted);font-size:13px">
           Нет аккаунта? <span style="color:var(--accent);cursor:pointer"
@@ -745,18 +745,51 @@
       setTimeout(doLogin, 500);
     }
 
+    // Тексты сообщений, которые видит пользователь при ошибках.
+    const MESSAGES = {
+      wrongCredentials: 'Неверный email или пароль',
+      accountDisabled: 'Аккаунт отключён. Обратитесь к администратору',
+      serverUnavailable: 'Сервер недоступен. Проверьте подключение и попробуйте ещё раз',
+      sessionExpired: 'Сессия истекла. Войдите снова',
+      forbidden: 'У вас нет прав на это действие',
+    };
+
+    function showLoginError(text) {
+      const err = document.getElementById('login-error');
+      err.textContent = text;
+      err.style.display = 'block';
+    }
+
+    function hideLoginError() {
+      const err = document.getElementById('login-error');
+      err.textContent = '';
+      err.style.display = 'none';
+    }
+
     async function doLogin() {
       const email = document.getElementById('login-email').value;
       const pass = document.getElementById('login-password').value;
-      const err = document.getElementById('login-error');
-      err.style.display = 'none';
+      hideLoginError();
 
       const form = new FormData();
       form.append('username', email);
       form.append('password', pass);
 
-      const res = await fetch(`${API}/login`, { method: 'POST', body: form });
-      if (!res.ok) { err.style.display = 'block'; return; }
+      let res;
+      try {
+        res = await fetch(`${API}/login`, { method: 'POST', body: form });
+      } catch {
+        showLoginError(MESSAGES.serverUnavailable);
+        return;
+      }
+      // 401 — неверные email/пароль, 403 — пароль верный, но аккаунт деактивирован.
+      if (res.status === 401) { showLoginError(MESSAGES.wrongCredentials); return; }
+      if (res.status === 403) { showLoginError(MESSAGES.accountDisabled); return; }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showLoginError(errorText(data.detail));
+        return;
+      }
 
       const data = await res.json();
       token = data.access_token;
@@ -764,10 +797,13 @@
       enterApp(email);
     }
 
-    function doLogout() {
+    // message — почему пользователь оказался на экране входа (например, истекла сессия).
+    function doLogout(message = '') {
       token = '';
       localStorage.removeItem('crm_token');
       resetSessionState();
+      hideLoginError();
+      if (message) showLoginError(message);
       document.getElementById('app').style.display = 'none';
       document.getElementById('login-screen').style.display = 'flex';
     }
@@ -845,24 +881,34 @@
       return detail || 'Что-то пошло не так';
     }
 
-    async function api(path, method = 'GET', body = null) {
-      const opts = {
-        method,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
-      };
-      if (body) opts.body = JSON.stringify(body);
-      const res = await fetch(API + path, opts);
-      if (res.status === 401) { doLogout(); return null; }
-      if (res.status === 403) {
-        toast('У вас нет прав на это действие', true);
+    // Общая обработка запроса к API для api() и apiPage(): сетевая ошибка, 401, 403
+    // и прочие ошибки. Возвращает Response при успехе или null, если ошибка уже показана.
+    async function apiRequest(path, opts = {}) {
+      let res;
+      try {
+        res = await fetch(API + path, {
+          ...opts,
+          headers: { Authorization: `Bearer ${token}`, ...opts.headers },
+        });
+      } catch {
+        toast(MESSAGES.serverUnavailable, true);
         return null;
       }
+      if (res.status === 401) { doLogout(MESSAGES.sessionExpired); return null; }
+      if (res.status === 403) { toast(MESSAGES.forbidden, true); return null; }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         toast(errorText(data.detail), true);
         return null;
       }
-      return res.json();
+      return res;
+    }
+
+    async function api(path, method = 'GET', body = null) {
+      const opts = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await apiRequest(path, opts);
+      return res ? res.json() : null;
     }
 
     // ── PAGINATION ──
@@ -871,16 +917,8 @@
 
     // GET списка одной страницы. Возвращает { items, total } или null при ошибке.
     async function apiPage(path, page, limit = PAGE_SIZE) {
-      const res = await fetch(`${API}${path}?skip=${page * limit}&limit=${limit}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (res.status === 401) { doLogout(); return null; }
-      if (res.status === 403) { toast('У вас нет прав на это действие', true); return null; }
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        toast(errorText(data.detail), true);
-        return null;
-      }
+      const res = await apiRequest(`${path}?skip=${page * limit}&limit=${limit}`);
+      if (!res) return null;
       const items = await res.json();
       const total = parseInt(res.headers.get('X-Total-Count'), 10);
       return { items, total: Number.isNaN(total) ? items.length : total };
