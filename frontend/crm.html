@@ -776,6 +776,17 @@
       return p && p['can_' + action];
     }
 
+    // ── ESCAPING ──
+    // Всё, что пришло от пользователя/API, перед вставкой в innerHTML пропускаем через esc()
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     // ── API HELPERS ──
     async function api(path, method = 'GET', body = null) {
       const opts = {
@@ -821,10 +832,10 @@
       }
       tbody.innerHTML = data.map(c => `
     <tr>
-      <td>${c.firstname || c.first_name} ${c.lastname || c.last_name}</td>
-      <td>${c.email}</td>
-      <td>${c.phone}</td>
-      <td><button class="btn danger sm" onclick="deleteClient(${c.id})">Удалить</button></td>
+      <td>${esc(c.firstname || c.first_name)} ${esc(c.lastname || c.last_name)}</td>
+      <td>${esc(c.email)}</td>
+      <td>${esc(c.phone)}</td>
+      <td><button class="btn danger sm" onclick="deleteClient(${Number(c.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
@@ -858,10 +869,10 @@
       const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
       tbody.innerHTML = data.map(d => `
     <tr>
-      <td>${d.title}</td>
-      <td>#${d.client_id}</td>
-      <td><span class="badge ${d.status}">${statusLabel[d.status] || d.status}</span></td>
-      <td><button class="btn danger sm" onclick="deleteDeal(${d.id})">Удалить</button></td>
+      <td>${esc(d.title)}</td>
+      <td>#${esc(d.client_id)}</td>
+      <td><span class="badge ${esc(d.status)}">${esc(statusLabel[d.status] || d.status)}</span></td>
+      <td><button class="btn danger sm" onclick="deleteDeal(${Number(d.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
@@ -894,10 +905,10 @@
       const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
       tbody.innerHTML = data.map(t => `
     <tr>
-      <td>${t.description}</td>
-      <td>#${t.deal_id}</td>
-      <td><span class="badge ${t.status}">${statusLabel[t.status] || t.status}</span></td>
-      <td><button class="btn danger sm" onclick="deleteTask(${t.id})">Удалить</button></td>
+      <td>${esc(t.description)}</td>
+      <td>#${esc(t.deal_id)}</td>
+      <td><span class="badge ${esc(t.status)}">${esc(statusLabel[t.status] || t.status)}</span></td>
+      <td><button class="btn danger sm" onclick="deleteTask(${Number(t.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
@@ -932,11 +943,11 @@
       }
       tbody.innerHTML = data.map(u => `
     <tr>
-      <td>${u.firstname ?? ''} ${u.lastname ?? ''}</td>
-      <td>${u.email}</td>
+      <td>${esc(u.firstname)} ${esc(u.lastname)}</td>
+      <td>${esc(u.email)}</td>
       <td>${roleNames[u.role_id] || '—'}</td>
       <td>${u.is_active ? '✅' : '❌'}</td>
-      <td><button class="btn ghost sm" onclick="openRoleModal(${u.id}, ${u.role_id})">Сменить роль</button></td>
+      <td><button class="btn ghost sm" onclick="openRoleModal(${Number(u.id)}, ${Number(u.role_id)})">Сменить роль</button></td>
     </tr>
   `).join('');
     }
@@ -987,7 +998,7 @@
       const data = await api('/clients/');
       const sel = document.getElementById('d-client');
       sel.innerHTML = data ? data.map(c =>
-        `<option value="${c.id}">${c.firstname || c.first_name} ${c.lastname || c.last_name}</option>`
+        `<option value="${esc(c.id)}">${esc(c.firstname || c.first_name)} ${esc(c.lastname || c.last_name)}</option>`
       ).join('') : '';
     }
 
@@ -995,7 +1006,7 @@
       const data = await api('/deals/');
       const sel = document.getElementById('t-deal');
       sel.innerHTML = data ? data.map(d =>
-        `<option value="${d.id}">${d.title}</option>`
+        `<option value="${esc(d.id)}">${esc(d.title)}</option>`
       ).join('') : '';
     }
 
