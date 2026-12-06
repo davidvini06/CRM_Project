@@ -126,11 +126,11 @@ def test_failed_status_change_restores_value(admin_page: Page, e2e_db, make_stat
     assert _status_in_db(e2e_db, record) == "new"
 
 
-@pytest.mark.parametrize("role", ["manager", "executor"])
+# Исполнитель: update нет (только can_update_own на свои задачи — фронт его пока не учитывает).
 def test_without_update_permission_status_is_a_badge(
-    page: Page, e2e_servers, make_e2e_user, make_status_record, role
+    page: Page, e2e_servers, make_e2e_user, make_status_record
 ):
-    user = make_e2e_user(role)
+    user = make_e2e_user("executor")
     records = [make_status_record("deal"), make_status_record("task")]
     login(page, e2e_servers, user.email, user.password)
 
@@ -139,3 +139,16 @@ def test_without_update_permission_status_is_a_badge(
         row = _row(page, record)
         expect(row.locator(".badge")).to_have_text("Новая")
         expect(row.locator("select")).to_have_count(0)
+
+
+def test_manager_with_update_permission_sees_status_select(
+    page: Page, e2e_servers, make_e2e_user, make_status_record
+):
+    manager = make_e2e_user("manager")
+    records = [make_status_record("deal"), make_status_record("task")]
+    login(page, e2e_servers, manager.email, manager.password)
+
+    for record in records:
+        row = _row(page, record)
+        expect(row.locator("select")).to_have_value("new")
+        expect(row.locator(".badge")).to_have_count(0)

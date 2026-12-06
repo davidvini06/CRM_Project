@@ -7,4 +7,5 @@ class PermissionResponse(BaseModel):
     can_create: bool
     can_update: bool
     can_delete: bool
+    can_update_own: bool
     model_config = ConfigDict(from_attributes=True)
