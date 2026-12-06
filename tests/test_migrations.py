@@ -8,6 +8,7 @@
 
 import os
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -65,8 +66,8 @@ def _alembic_config(monkeypatch, db_url):
     return cfg
 
 
-def test_add_updated_at_on_non_empty_tables(tmp_path, monkeypatch):
-    db_url = f"sqlite:///{tmp_path / 'migrations.db'}"
+def test_add_updated_at_on_non_empty_tables(migration_db, monkeypatch):
+    db_url = migration_db
     cfg = _alembic_config(monkeypatch, db_url)
 
     command.upgrade(cfg, "68fc124058e1")  # ревизия перед add_updated_at
@@ -78,8 +79,9 @@ def test_add_updated_at_on_non_empty_tables(tmp_path, monkeypatch):
             text(
                 "INSERT INTO users "
                 "(id, firstname, lastname, email, hashed_password, role_id, is_active) "
-                "VALUES (1, 'Ivan', 'Ivanov', 'ivan@example.com', 'x', 1, 1)"
-            )
+                "VALUES (1, 'Ivan', 'Ivanov', 'ivan@example.com', 'x', 1, :active)"
+            ),
+            {"active": True},  # PostgreSQL не приводит 1 к boolean
         )
         conn.execute(
             text(
@@ -128,8 +130,9 @@ def _insert_deal_and_task(engine):
             text(
                 "INSERT INTO users "
                 "(id, firstname, lastname, email, hashed_password, role_id, is_active) "
-                "VALUES (1, 'Ivan', 'Ivanov', 'ivan@example.com', 'x', 1, 1)"
-            )
+                "VALUES (1, 'Ivan', 'Ivanov', 'ivan@example.com', 'x', 1, :active)"
+            ),
+            {"active": True},  # PostgreSQL не приводит 1 к boolean
         )
         conn.execute(
             text(
@@ -201,6 +204,35 @@ def test_timestamps_with_timezone_postgres_sql(monkeypatch, capsys):
             f"ALTER TABLE {table} ALTER COLUMN {column} TYPE TIMESTAMP WITHOUT TIME ZONE "
             f"USING {column} AT TIME ZONE 'Europe/Moscow'"
         ) in downgrade_sql
+
+
+MOSCOW_NOON = "2026-01-01 12:00:00"  # московское время, как писало приложение до миграции
+
+
+def test_timestamps_with_timezone_postgres_converts_moscow_to_utc(postgres_db, monkeypatch):
+    """PostgreSQL: 12:00 по Москве -> 09:00 UTC после upgrade, обратно 12:00 после downgrade."""
+    cfg = _alembic_config(monkeypatch, postgres_db)
+    command.upgrade(cfg, "a708fb21c20f")  # ревизия перед timestamps_with_timezone
+    engine = create_engine(postgres_db)
+    _insert_deal_and_task(engine)
+    with engine.begin() as conn:
+        for table, column in TZ_COLUMNS:
+            conn.execute(text(f"UPDATE {table} SET {column} = :ts"), {"ts": MOSCOW_NOON})
+
+    command.upgrade(cfg, TZ_REVISION)
+    with engine.connect() as conn:
+        for table, column in TZ_COLUMNS:
+            value = conn.execute(text(f"SELECT {column} FROM {table} WHERE id = 1")).scalar()
+            # timestamptz приходит aware-датой: сравнение по абсолютному моменту,
+            # от часового пояса сессии не зависит
+            assert value == datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc), (table, column)
+
+    command.downgrade(cfg, "a708fb21c20f")
+    with engine.connect() as conn:
+        for table, column in TZ_COLUMNS:
+            value = conn.execute(text(f"SELECT {column} FROM {table} WHERE id = 1")).scalar()
+            assert value == datetime(2026, 1, 1, 12, 0), (table, column)
+    engine.dispose()
 
 
 def test_full_downgrade_and_upgrade_again(migration_db, monkeypatch):
