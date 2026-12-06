@@ -1,0 +1,7 @@
+[tool.ruff]
+line-length = 100
+# Сгенерированные миграции не форматируем: применённые ревизии не меняем.
+extend-exclude = [".venv", "alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
