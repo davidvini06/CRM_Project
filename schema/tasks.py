@@ -7,9 +7,9 @@ from models.tasks import TaskStatus
 
 class TaskCreate(BaseModel):
     deal_id: int
-    assigned_to_id: int
+    assigned_to_id: int | None = None  # по умолчанию — текущий пользователь
     description: str
-    status: TaskStatus
+    status: TaskStatus = TaskStatus.NEW
 
 class TaskUpdate(BaseModel):
     description: str | None = None

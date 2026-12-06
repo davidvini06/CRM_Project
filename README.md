@@ -32,11 +32,11 @@ CRM_Project/
 │   ├── dependencies.py
 │   └── router.py
 ├── models/               # SQLAlchemy модели
-│   ├── user.py
-│   ├── client.py
-│   ├── deal.py
-│   ├── task.py
-│   ├── role.py
+│   ├── users.py
+│   ├── clients.py
+│   ├── deals.py
+│   ├── tasks.py
+│   ├── roles.py
 │   └── access.py
 ├── schema/               # Pydantic схемы
 │   ├── users.py
@@ -45,11 +45,14 @@ CRM_Project/
 │   └── tasks.py
 ├── frontend/
 │   └── crm.html          # Фронтенд
+├── tests/                # pytest
 ├── alembic/              # Миграции
 ├── main.py
 ├── database.py
 ├── config.py
-├── seed.py
+├── seed.py               # Роли и матрица прав
+├── requirements.txt
+├── CLAUDE.md             # Правила проекта для Claude Code
 └── .env
 ```
 
@@ -65,7 +68,7 @@ cd CRM_Project
 ### 2. Установить зависимости
 
 ```bash
-pip install fastapi uvicorn sqlalchemy alembic psycopg2-binary python-jose passlib pydantic-settings bcrypt
+pip install -r requirements.txt
 ```
 
 ### 3. Создать `.env` файл
@@ -89,7 +92,7 @@ psql -U postgres -c "CREATE DATABASE crmdb;"
 alembic upgrade head
 ```
 
-### 6. Заполнить базу начальными данными
+### 6. Заполнить базу начальными данными (можно запускать повторно — права обновятся)
 
 ```bash
 python3 seed.py
@@ -114,6 +117,14 @@ python3 -m http.server 3000
 ```
 
 Затем перейди на `http://localhost:3000/crm.html`
+
+## Тесты
+
+```bash
+pytest
+```
+
+Тесты используют SQLite в памяти, PostgreSQL для них не нужен. Покрыто: матрица прав всех ролей, авторизация (деактивация, логин, регистрация), частичное обновление сущностей, создание сделок и задач.
 
 ## Роли
 

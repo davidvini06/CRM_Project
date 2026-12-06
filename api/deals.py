@@ -1,8 +1,7 @@
 from fastapi import Depends, HTTPException, APIRouter
 from sqlalchemy.orm import Session
 from database import get_db
-from models import Deal, User
-from models.deals import DealStatus
+from models import Client, Deal, User
 from schema.deals import DealCreate, DealUpdate, DealResponse
 from auth.dependencies import get_current_user, check_permissions
 
@@ -10,14 +9,16 @@ router = APIRouter(
     prefix="/deals",
 )
 
-@router.post('/')
+@router.post('/', response_model=DealResponse)
 async def create_deal(deal: DealCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     await check_permissions(user, 'deals', 'create', db)
+    if db.get(Client, deal.client_id) is None:
+        raise HTTPException(status_code=404, detail="Client not found")
     deal_db = Deal(
         title=deal.title,
         client_id=deal.client_id,
-        status=DealStatus.NEW,
-        assigned_to=user.id
+        status=deal.status,
+        assigned_to=deal.assigned_to or user.id,
     )
     db.add(deal_db)
     db.commit()
@@ -44,9 +45,11 @@ async def update_deal(id: int, update: DealUpdate,db: Session = Depends(get_db),
     deal_db = db.query(Deal).filter(Deal.id == id).first()
     if not deal_db:
         raise HTTPException(status_code=404, detail="Deal not found")
-    deal_db.title = update.title
-    deal_db.client_id = update.client_id
-    deal_db.status = update.status
+    data = update.model_dump(exclude_unset=True, exclude_none=True)
+    if 'client_id' in data and db.get(Client, data['client_id']) is None:
+        raise HTTPException(status_code=404, detail="Client not found")
+    for field, value in data.items():
+        setattr(deal_db, field, value)
     db.commit()
     db.refresh(deal_db)
     return deal_db

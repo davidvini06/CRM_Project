@@ -6,25 +6,31 @@ from database import get_db
 from sqlalchemy.orm import Session
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
+
+CREDENTIALS_ERROR = HTTPException(
+    status_code=401,
+    detail="Could not validate credentials",
+    headers={"WWW-Authenticate": "Bearer"},
+)
+
+
 async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     payload = decode_token(token)
-    user_id: int = payload.get("sub")
-    if user_id is None:
-        raise HTTPException(status_code=401)
-    db_user = db.query(models.User).filter(models.User.id == user_id).first()
-    if not db_user:
-        raise HTTPException(status_code=404, detail="User not found")
+    sub = payload.get("sub")
+    if sub is None:
+        raise CREDENTIALS_ERROR
+    db_user = db.get(models.User, int(sub))
+    # Деактивированный пользователь не должен работать со старым токеном.
+    if db_user is None or not db_user.is_active:
+        raise CREDENTIALS_ERROR
     return db_user
 
-async def check_permissions(user, resource:str , action:str, db: Session):
+
+async def check_permissions(user, resource: str, action: str, db: Session):
     rule = db.query(models.AccessRoleRule).filter(
         models.AccessRoleRule.resource == resource,
-                    models.AccessRoleRule.role_id ==user.role_id
-                                                    ).first()
-    if not rule:
-        raise HTTPException(status_code=403, detail="Permission denied")
-    action = getattr(rule, f'can_{action}')
-    if not action:
+        models.AccessRoleRule.role_id == user.role_id,
+    ).first()
+    if not rule or not getattr(rule, f'can_{action}'):
         raise HTTPException(status_code=403, detail="Permission denied")
     return True
-
