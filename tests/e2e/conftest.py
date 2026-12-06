@@ -266,11 +266,14 @@ def make_e2e_deal(e2e_db, e2e_servers):
 
 
 def login(page: Page, servers: E2EServers, email: str, password: str) -> None:
+    """Открывает страницу, заполняет форму входа и нажимает «Войти».
+
+    Результат не проверяет: вход может быть и неуспешным — проверяет вызывающий.
+    """
     page.goto(servers.frontend_url)
     page.locator("#login-email").fill(email)
     page.locator("#login-password").fill(password)
     page.get_by_role("button", name="Войти", exact=True).click()
-    expect(page.locator("#app")).to_be_visible()
 
 
 @pytest.fixture
