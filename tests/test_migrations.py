@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import create_engine, make_url, text
+from sqlalchemy import create_engine, inspect, make_url, text
 
 import config
 from alembic import command
@@ -245,3 +245,64 @@ def test_full_downgrade_and_upgrade_again(migration_db, monkeypatch):
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
+
+
+def _can_update_own(conn, rule_id: int) -> bool | None:
+    """SQLite отдаёт 0/1, PostgreSQL — bool; None — значения нет (default не сработал)."""
+    value = conn.execute(
+        text("SELECT can_update_own FROM access_roles_rules WHERE id = :id"), {"id": rule_id}
+    ).scalar()
+    return None if value is None else bool(value)
+
+
+def _rule_columns(engine) -> set[str]:
+    return {c["name"] for c in inspect(engine).get_columns("access_roles_rules")}
+
+
+def test_can_update_own_on_non_empty_table(migration_db, monkeypatch):
+    """Новая NOT NULL колонка can_update_own: старые правила получают false,
+    downgrade убирает колонку и не трогает данные."""
+    cfg = _alembic_config(monkeypatch, migration_db)
+    command.upgrade(cfg, TZ_REVISION)  # ревизия перед add_can_update_own
+    engine = create_engine(migration_db)
+    flags = {"r": True, "c": True, "u": False, "d": False}  # PostgreSQL не приводит 1 к boolean
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO roles (id, name) VALUES (1, 'executor')"))
+        conn.execute(
+            text(
+                "INSERT INTO access_roles_rules "
+                "(id, role_id, resource, can_read, can_create, can_update, can_delete) "
+                "VALUES (1, 1, 'tasks', :r, :c, :u, :d)"
+            ),
+            flags,
+        )
+
+    command.upgrade(cfg, "head")
+    with engine.begin() as conn:
+        # Старое правило получило false (server_default).
+        assert _can_update_own(conn, 1) is False
+        # Новая строка без значения тоже получает false (server_default).
+        conn.execute(
+            text(
+                "INSERT INTO access_roles_rules "
+                "(id, role_id, resource, can_read, can_create, can_update, can_delete) "
+                "VALUES (2, 1, 'deals', :r, :c, :u, :d)"
+            ),
+            flags,
+        )
+        assert _can_update_own(conn, 2) is False
+
+    command.downgrade(cfg, TZ_REVISION)
+    assert "can_update_own" not in _rule_columns(engine)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT id, resource, can_read FROM access_roles_rules ORDER BY id")
+        ).all()
+    assert [(r.id, r.resource, bool(r.can_read)) for r in rows] == [
+        (1, "tasks", True),
+        (2, "deals", True),
+    ]
+
+    command.upgrade(cfg, "head")  # и снова вверх — downgrade ничего не оставил после себя
+    assert "can_update_own" in _rule_columns(engine)
+    engine.dispose()

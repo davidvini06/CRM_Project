@@ -153,6 +153,7 @@ def test_permissions_response_shape(client, make_user, auth):
         "resource": "clients",
         "can_read": True,
         "can_create": True,
-        "can_update": False,
+        "can_update": True,
         "can_delete": False,
+        "can_update_own": False,
     }

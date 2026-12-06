@@ -36,6 +36,7 @@ FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL, JWT-авторизация, ф�
 
 ## Правила
 - Каждый эндпоинт, кроме `/login` и `/register`, начинается с `check_permissions(user, '<resource>', '<action>', db)`.
+  Исключение: PUT `/tasks/{id}` проверяет права через `check_task_update` — кроме `can_update` учитывает `can_update_own` (status своих задач), которое `check_permissions` выразить не может.
 - PUT обновляет только переданные поля: `update.model_dump(exclude_unset=True, exclude_none=True)`.
 - Все эндпоинты возвращают Pydantic-схему через `response_model` — модель User наружу не отдаём (там `hashed_password`).
 - Меняешь права — правь `PERMISSIONS` в `seed.py` и таблицу в README одновременно.

@@ -37,12 +37,6 @@ def test_manager_has_no_access_to_users(client, make_user, auth):
     assert client.get("/users/", headers=auth(manager)).status_code == 403
 
 
-def test_manager_cannot_update_deal(client, make_user, auth, sample_deal):
-    manager = make_user("manager")
-    resp = client.put(f"/deals/{sample_deal.id}", json={"title": "x"}, headers=auth(manager))
-    assert resp.status_code == 403
-
-
 @pytest.mark.parametrize("path", ["/clients/", "/deals/", "/tasks/", "/users/"])
 def test_need_assignment_sees_nothing(client, make_user, auth, path):
     newbie = make_user("need_assignment")

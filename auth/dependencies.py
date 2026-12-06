@@ -27,8 +27,9 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
     return db_user
 
 
-async def check_permissions(user, resource: str, action: str, db: Session):
-    rule = (
+def get_access_rule(user, resource: str, db: Session):
+    """Правило роли пользователя для ресурса или None."""
+    return (
         db.query(models.AccessRoleRule)
         .filter(
             models.AccessRoleRule.resource == resource,
@@ -36,6 +37,10 @@ async def check_permissions(user, resource: str, action: str, db: Session):
         )
         .first()
     )
+
+
+async def check_permissions(user, resource: str, action: str, db: Session):
+    rule = get_access_rule(user, resource, db)
     if not rule or not getattr(rule, f"can_{action}"):
         raise HTTPException(status_code=403, detail="Permission denied")
     return True
