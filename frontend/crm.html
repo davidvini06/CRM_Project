@@ -821,7 +821,7 @@
       const data = await res.json();
       token = data.access_token;
       localStorage.setItem('crm_token', token);
-      enterApp(email);
+      enterApp();
     }
 
     // message — почему пользователь оказался на экране входа (например, истекла сессия).
@@ -852,6 +852,7 @@
         document.getElementById(name + '-tbody').innerHTML = initialTableHtml[name];
         document.getElementById(name + '-pager').replaceChildren();
       });
+      currentUserId = null;
       document.getElementById('user-label').textContent = '—';
       document.getElementById('nav-users').style.display = 'none';
       applyActionVisibility();  // прав нет — «+ Добавить» и колонка «Удалить» скрыты
@@ -866,14 +867,25 @@
       hideToast();
     }
 
-    async function enterApp(email) {
+    // И после входа, и при старте с сохранённым токеном: кто вошёл — из GET /me.
+    async function enterApp() {
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('app').style.display = 'flex';
-      document.getElementById('user-label').textContent = email || 'Сотрудник';
-      // Права не загрузились (например, 401 — уже показан экран входа): дальше не идём.
+      // Не загрузились данные о себе или права (например, 401 — уже показан экран входа):
+      // дальше не идём.
+      if (!(await loadMe())) return;
       if (!(await loadPermissions())) return;
       // После входа всегда «Клиенты», а не раздел, открытый предыдущим пользователем.
       showSection('clients', document.getElementById('nav-clients'));
+    }
+
+    // Возвращает true, если данные о себе загружены.
+    async function loadMe() {
+      const me = await api('/me');
+      if (!me) return false;
+      currentUserId = me.id;
+      document.getElementById('user-label').textContent = me.email;  // textContent — данные из API
+      return true;
     }
 
     // Возвращает true, если права загружены.
@@ -1367,7 +1379,7 @@
 
     // ── INIT ──
     if (token) {
-      enterApp('Сотрудник');
+      enterApp();
     }
 
     document.getElementById('login-password').addEventListener('keydown', e => {

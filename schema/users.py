@@ -48,3 +48,13 @@ class UserResponse(BaseModel):
 
 class UserRoleUpdate(BaseModel):
     role_id: int
+
+
+class MeResponse(BaseModel):
+    """GET /me: данные вошедшего пользователя; role — название роли."""
+
+    id: int
+    firstname: str
+    lastname: str
+    email: str
+    role: str

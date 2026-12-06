@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from api.clients import router as client_router
 from api.deals import router as deals_router
+from api.me import router as me_router
 from api.permissions import router as permissions_router
 from api.roles import router as roles_router
 from api.tasks import router as task_router
@@ -46,4 +47,5 @@ app.include_router(client_router)
 app.include_router(deals_router)
 app.include_router(task_router)
 app.include_router(permissions_router)
+app.include_router(me_router)
 app.include_router(roles_router)
