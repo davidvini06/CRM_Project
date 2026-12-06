@@ -724,11 +724,18 @@
         password_confirm: pass2
       };
 
-      const res = await fetch(`${API}/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
+      let res;
+      try {
+        res = await fetch(`${API}/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+      } catch {
+        err.textContent = MESSAGES.serverUnavailable;
+        err.style.display = 'block';
+        return;
+      }
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -840,17 +847,20 @@
       document.getElementById('login-screen').style.display = 'none';
       document.getElementById('app').style.display = 'flex';
       document.getElementById('user-label').textContent = email || 'Сотрудник';
-      await loadPermissions();
+      // Права не загрузились (например, 401 — уже показан экран входа): дальше не идём.
+      if (!(await loadPermissions())) return;
       // После входа всегда «Клиенты», а не раздел, открытый предыдущим пользователем.
       showSection('clients', document.getElementById('nav-clients'));
     }
 
+    // Возвращает true, если права загружены.
     async function loadPermissions() {
       const data = await api('/permissions');
       userPermissions = {};
       if (data) data.forEach(p => { userPermissions[p.resource] = p; });
       // В обе стороны: пункт скрывается, если права нет (или права не загрузились).
       document.getElementById('nav-users').style.display = hasPermission('users', 'update') ? '' : 'none';
+      return data !== null;
     }
 
     function hasPermission(resource, action) {
@@ -882,14 +892,19 @@
     }
 
     // Общая обработка запроса к API для api() и apiPage(): сетевая ошибка, 401, 403
-    // и прочие ошибки. Возвращает Response при успехе или null, если ошибка уже показана.
+    // и прочие ошибки. Возвращает { data, headers } при успехе или null, если ошибка
+    // уже показана.
     async function apiRequest(path, opts = {}) {
       let res;
+      let data;
       try {
         res = await fetch(API + path, {
           ...opts,
           headers: { Authorization: `Bearer ${token}`, ...opts.headers },
         });
+        // Тело успешного ответа разбираем здесь же: оборванный или битый ответ —
+        // та же ситуация, что и сетевая ошибка.
+        if (res.ok) data = await res.json();
       } catch {
         toast(MESSAGES.serverUnavailable, true);
         return null;
@@ -897,18 +912,18 @@
       if (res.status === 401) { doLogout(MESSAGES.sessionExpired); return null; }
       if (res.status === 403) { toast(MESSAGES.forbidden, true); return null; }
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        toast(errorText(data.detail), true);
+        const errorBody = await res.json().catch(() => ({}));
+        toast(errorText(errorBody.detail), true);
         return null;
       }
-      return res;
+      return { data, headers: res.headers };
     }
 
     async function api(path, method = 'GET', body = null) {
       const opts = { method, headers: { 'Content-Type': 'application/json' } };
       if (body) opts.body = JSON.stringify(body);
-      const res = await apiRequest(path, opts);
-      return res ? res.json() : null;
+      const result = await apiRequest(path, opts);
+      return result ? result.data : null;
     }
 
     // ── PAGINATION ──
@@ -917,10 +932,10 @@
 
     // GET списка одной страницы. Возвращает { items, total } или null при ошибке.
     async function apiPage(path, page, limit = PAGE_SIZE) {
-      const res = await apiRequest(`${path}?skip=${page * limit}&limit=${limit}`);
-      if (!res) return null;
-      const items = await res.json();
-      const total = parseInt(res.headers.get('X-Total-Count'), 10);
+      const result = await apiRequest(`${path}?skip=${page * limit}&limit=${limit}`);
+      if (!result) return null;
+      const items = result.data;
+      const total = parseInt(result.headers.get('X-Total-Count'), 10);
       return { items, total: Number.isNaN(total) ? items.length : total };
     }
 
@@ -1149,7 +1164,7 @@
       };
       const [resource, action] = resourceMap[id] || [];
       if (resource && !hasPermission(resource, action)) {
-        toast('У вас нет прав на это действие', true);
+        toast(MESSAGES.forbidden, true);
         return;
       }
       if (id === 'modal-add-deal') populateClientSelect();
