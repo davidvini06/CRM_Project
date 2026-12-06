@@ -31,3 +31,9 @@ def test_passlib_hash_accepts_correct_password_and_rejects_wrong():
 
 def test_passlib_hash_of_long_password_accepts_same_long_password():
     assert verify_password(LONG_PASSWORD, LONG_HASH)
+
+
+def test_invalid_hash_returns_false():
+    # Мусор в hashed_password не должен ронять /login с 500.
+    for bad_hash in ["", "not-a-hash", "$2b$12$short", KNOWN_PASSWORD]:
+        assert verify_password(KNOWN_PASSWORD, bad_hash) is False, bad_hash

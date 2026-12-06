@@ -23,11 +23,10 @@ anyio==4.16.0
     #   httpx
     #   starlette
     #   watchfiles
-bcrypt==4.0.1
+bcrypt==5.1.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
-    #   passlib
 build==1.6.1
     # via pip-tools
 certifi==2026.11.20
@@ -89,10 +88,6 @@ packaging==26.4
     #   build
     #   pytest
     #   wheel
-passlib==1.9.6
-    # via
-    #   -c requirements.txt
-    #   -r requirements.in
 pip-tools==7.7.0
     # via -r requirements-dev.in
 pluggy==1.7.0
