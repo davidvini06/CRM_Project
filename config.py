@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -12,6 +14,8 @@ class Settings(BaseSettings):
     # Адреса фронта, с которых браузеру разрешено ходить в API.
     # В .env задаётся JSON-списком: CORS_ORIGINS=["https://crm.example.com"]
     CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    # Уровень логов приложения (логи uvicorn настраиваются его флагом --log-level).
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     model_config = SettingsConfigDict(env_file=".env")
 
@@ -23,5 +27,10 @@ class Settings(BaseSettings):
         if url.startswith("postgresql://"):
             return "postgresql+psycopg2://" + url[len("postgresql://"):]
         return url
+
+    @field_validator("LOG_LEVEL", mode="before")
+    @classmethod
+    def upper_log_level(cls, level):
+        return level.upper() if isinstance(level, str) else level
 
 settings = Settings()
