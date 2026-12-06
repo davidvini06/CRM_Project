@@ -75,6 +75,10 @@ jobs:
       - name: Alembic upgrade head
         run: alembic upgrade head
 
+      # Модели и миграции совпадают: поле в модели без миграции (или наоборот) роняет шаг.
+      - name: Alembic check (models match migrations)
+        run: alembic check
+
       - name: Alembic downgrade base
         run: alembic downgrade base
 

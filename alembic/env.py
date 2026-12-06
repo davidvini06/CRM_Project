@@ -2,6 +2,7 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
+import models  # noqa: F401 — импорт регистрирует все модели в Base.metadata для autogenerate
 from alembic import context
 from config import settings
 from database import Base
@@ -16,10 +17,7 @@ config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
+# Все таблицы: модели зарегистрированы в Base.metadata импортом models выше.
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,

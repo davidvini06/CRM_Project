@@ -13,7 +13,8 @@ FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL, JWT-авторизация, ф�
 - Тесты: `pytest`
 - Линтер: `ruff check .` (автоисправление — `ruff check --fix .`), форматирование: `ruff format .`
 - Сервер: `uvicorn main:app --reload`
-- Миграции: `alembic revision --autogenerate -m "..."`, затем `alembic upgrade head`
+- Миграции: `alembic revision --autogenerate -m "..."`, прочитать сгенерированный файл, затем `alembic upgrade head`
+- Проверка, что модели совпадают с миграциями: `alembic check` (то же делает CI в job `migrations-postgres`)
 - Установка для разработки: `pip install -r requirements-dev.txt`
 
 ## Зависимости
@@ -40,6 +41,10 @@ FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL, JWT-авторизация, ф�
 - PUT обновляет только переданные поля: `update.model_dump(exclude_unset=True, exclude_none=True)`.
 - Все эндпоинты возвращают Pydantic-схему через `response_model` — модель User наружу не отдаём (там `hashed_password`).
 - Меняешь права — правь `PERMISSIONS` в `seed.py` и таблицу в README одновременно.
+- Сгенерированную миграцию всегда читать перед применением: autogenerate может предложить лишнее
+  (например, удалить таблицы) или пропустить нужное (данные, `server_default`).
+- Перед коммитом изменений в `models/` — `alembic check` (после `alembic upgrade head`):
+  должно быть «No new upgrade operations detected».
 - Новая NOT NULL колонка в миграции — только с `server_default`, иначе миграция упадёт на непустой таблице.
 - Не редактируй уже применённые миграции — создавай новую.
   Исключение: если миграция не может примениться (падает на базе с данными) —
