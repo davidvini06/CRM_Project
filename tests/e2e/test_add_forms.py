@@ -3,7 +3,7 @@
 import uuid
 
 import pytest
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 from sqlalchemy import func, select
 
 from models import Client, Deal, User
@@ -129,6 +129,15 @@ def test_double_click_on_save_creates_one_deal(admin_page: Page, e2e_db, e2e_ser
     suffix = unique_suffix()
     client = _client_in_db(e2e_db, e2e_servers, suffix)
     title = f"Double click {suffix}"
+    posts: list[str] = []
+
+    def count_posts(route: Route) -> None:
+        if route.request.method == "POST":
+            posts.append(route.request.url)
+        route.continue_()
+
+    # Только сам список /deals/: GET страниц идёт с ?skip=&limit=, POST — без них.
+    page.route(lambda url: url.split("?")[0].endswith("/deals/"), count_posts)
 
     modal = _open(page, "deals", "Сделки", "modal-add-deal")
     modal.locator("#d-title").fill(title)
@@ -137,8 +146,9 @@ def test_double_click_on_save_creates_one_deal(admin_page: Page, e2e_db, e2e_ser
     expect(modal).to_be_hidden()
     expect(page.locator("#deals-tbody tr", has_text=title).first).to_be_visible()
 
-    # Второй запрос мог ещё не завершиться: ждём, пока сеть затихнет, и считаем по базе.
-    page.wait_for_load_state("networkidle")
+    # Оба клика двойного клика отрабатывают сразу, до ответа на первый запрос:
+    # к моменту, когда сделка появилась в таблице, второй POST уже был бы перехвачен.
+    assert len(posts) == 1, posts
     count = e2e_db.scalar(select(func.count()).select_from(Deal).where(Deal.title == title))
     assert count == 1
 
