@@ -689,6 +689,18 @@
     </div>
   </div>
 
+  <!-- Confirm Delete (общее для клиентов, сделок и задач) -->
+  <div class="modal-overlay" id="modal-confirm-delete">
+    <div class="modal">
+      <h3>Подтвердите удаление</h3>
+      <p id="confirm-delete-text"></p>
+      <div class="modal-footer">
+        <button class="btn ghost" onclick="closeModal('modal-confirm-delete')">Отмена</button>
+        <button class="btn danger" onclick="submitForm(this, confirmPendingDelete)">Удалить</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast"></div>
 
   <script>
@@ -840,6 +852,8 @@
       });
       rolesById = new Map();
       document.getElementById('role-select').replaceChildren();
+      resetConfirmDelete();
+      Object.keys(loadedById).forEach(name => { loadedById[name] = new Map(); });
       hideToast();
     }
 
@@ -996,6 +1010,7 @@
     // ── CLIENTS ──
     async function loadClients() {
       const data = await loadPage('clients', '/clients/');
+      loadedById.clients = new Map((data || []).map(item => [item.id, item]));
       const tbody = document.getElementById('clients-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет клиентов — добавьте первого</div></td></tr>';
@@ -1006,7 +1021,7 @@
       <td>${esc(c.firstname)} ${esc(c.lastname)}</td>
       <td>${esc(c.email)}</td>
       <td>${esc(c.phone)}</td>
-      <td><button class="btn danger sm" onclick="deleteClient(${Number(c.id)})">Удалить</button></td>
+      <td><button class="btn danger sm" onclick="askDeleteRecord('clients', ${Number(c.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
@@ -1024,14 +1039,16 @@
 
     async function deleteClient(id) {
       const res = await api(`/clients/${id}`, 'DELETE');
-      if (!res) return;  // ошибку уже показал api()
+      if (!res) return false;  // ошибку уже показал api()
       loadClients();
       toast('Клиент удалён');
+      return true;
     }
 
     // ── DEALS ──
     async function loadDeals() {
       const data = await loadPage('deals', '/deals/');
+      loadedById.deals = new Map((data || []).map(item => [item.id, item]));
       const tbody = document.getElementById('deals-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет сделок — добавьте первую</div></td></tr>';
@@ -1043,7 +1060,7 @@
       <td>${esc(d.title)}</td>
       <td>#${esc(d.client_id)}</td>
       <td><span class="badge ${esc(d.status)}">${esc(statusLabel[d.status] || d.status)}</span></td>
-      <td><button class="btn danger sm" onclick="deleteDeal(${Number(d.id)})">Удалить</button></td>
+      <td><button class="btn danger sm" onclick="askDeleteRecord('deals', ${Number(d.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
@@ -1061,14 +1078,16 @@
 
     async function deleteDeal(id) {
       const res = await api(`/deals/${id}`, 'DELETE');
-      if (!res) return;  // ошибку уже показал api()
+      if (!res) return false;  // ошибку уже показал api()
       loadDeals();
       toast('Сделка удалена');
+      return true;
     }
 
     // ── TASKS ──
     async function loadTasks() {
       const data = await loadPage('tasks', '/tasks/');
+      loadedById.tasks = new Map((data || []).map(item => [item.id, item]));
       const tbody = document.getElementById('tasks-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет задач — добавьте первую</div></td></tr>';
@@ -1080,7 +1099,7 @@
       <td>${esc(t.description)}</td>
       <td>#${esc(t.deal_id)}</td>
       <td><span class="badge ${esc(t.status)}">${esc(statusLabel[t.status] || t.status)}</span></td>
-      <td><button class="btn danger sm" onclick="deleteTask(${Number(t.id)})">Удалить</button></td>
+      <td><button class="btn danger sm" onclick="askDeleteRecord('tasks', ${Number(t.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
@@ -1097,9 +1116,10 @@
 
     async function deleteTask(id) {
       const res = await api(`/tasks/${id}`, 'DELETE');
-      if (!res) return;  // ошибку уже показал api()
+      if (!res) return false;  // ошибку уже показал api()
       loadTasks();
       toast('Задача удалена');
+      return true;
     }
 
     // ── USERS ──
@@ -1153,6 +1173,39 @@
         loadUsers();
         toast('Роль обновлена');
       }
+    }
+
+    // ── CONFIRM DELETE ──
+    // Записи текущих страниц таблиц: по id берём название для окна подтверждения.
+    const loadedById = { clients: new Map(), deals: new Map(), tasks: new Map() };
+    const DELETE_TARGETS = {
+      clients: { describe: c => `клиента «${c.firstname} ${c.lastname}»`, remove: id => deleteClient(id) },
+      deals: { describe: d => `сделку «${d.title}»`, remove: id => deleteDeal(id) },
+      tasks: { describe: t => `задачу «${t.description}»`, remove: id => deleteTask(id) },
+    };
+    let pendingDelete = null;  // () => Promise<boolean>: удаляет выбранную запись
+
+    function askDeleteRecord(section, id) {
+      const target = DELETE_TARGETS[section];
+      const item = loadedById[section].get(id);
+      pendingDelete = () => target.remove(id);
+      // textContent, а не innerHTML: название — пользовательские данные.
+      document.getElementById('confirm-delete-text').textContent =
+        `Удалить ${item ? target.describe(item) : '#' + id}? Это действие нельзя отменить.`;
+      document.getElementById('modal-confirm-delete').classList.add('open');
+    }
+
+    // Кнопка «Удалить» в окне идёт через submitForm: двойной клик не шлёт второй DELETE.
+    async function confirmPendingDelete() {
+      if (!pendingDelete) return;
+      if (await pendingDelete()) resetConfirmDelete();
+      // При ошибке окно остаётся открытым: тост уже показан, можно нажать «Отмена».
+    }
+
+    function resetConfirmDelete() {
+      pendingDelete = null;
+      document.getElementById('confirm-delete-text').textContent = '';
+      closeModal('modal-confirm-delete');
     }
 
     // ── MODAL ──
