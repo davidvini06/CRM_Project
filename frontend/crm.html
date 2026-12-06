@@ -681,12 +681,7 @@
       <h3>Изменить роль</h3>
       <input type="hidden" id="role-user-id">
       <label>Роль</label>
-      <select id="role-select">
-        <option value="1">Admin</option>
-        <option value="2">Manager</option>
-        <option value="3">Executor</option>
-        <option value="4">Need Assignment</option>
-      </select>
+      <select id="role-select"></select>
       <div class="modal-footer">
         <button class="btn ghost" onclick="closeModal('modal-change-role')">Отмена</button>
         <button class="btn" onclick="changeRole()">Сохранить</button>
@@ -911,7 +906,7 @@
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
       el.classList.add('active');
 
-      if (name === 'users') loadUsers();
+      if (name === 'users') loadRoles().then(loadUsers);
       if (name === 'clients') loadClients();
       if (name === 'deals') loadDeals();
       if (name === 'tasks') loadTasks();
@@ -1027,7 +1022,22 @@
     }
 
     // ── USERS ──
-    const roleNames = { 1: 'Admin', 2: 'Manager', 3: 'Executor', 4: 'Need Assignment' };
+    // Подписи ролей по name; id ролей приходят из GET /roles, в коде их нет.
+    const roleLabels = { admin: 'Admin', manager: 'Manager', executor: 'Executor', need_assignment: 'Need Assignment' };
+    let rolesById = new Map();
+
+    function roleLabel(name) {
+      return roleLabels[name] ?? name;  // неизвестную роль показываем как есть
+    }
+
+    async function loadRoles() {
+      const roles = await api('/roles');
+      if (!roles) return;
+      rolesById = new Map(roles.map(r => [r.id, r]));
+      document.getElementById('role-select').innerHTML = roles
+        .map(r => `<option value="${esc(r.id)}">${esc(roleLabel(r.name))}</option>`)
+        .join('');
+    }
 
     async function loadUsers() {
       const data = await loadPage('users', '/users/');
@@ -1040,7 +1050,7 @@
     <tr>
       <td>${esc(u.firstname)} ${esc(u.lastname)}</td>
       <td>${esc(u.email)}</td>
-      <td>${roleNames[u.role_id] || '—'}</td>
+      <td>${rolesById.has(u.role_id) ? esc(roleLabel(rolesById.get(u.role_id).name)) : '—'}</td>
       <td>${u.is_active ? '✅' : '❌'}</td>
       <td><button class="btn ghost sm" onclick="openRoleModal(${Number(u.id)}, ${Number(u.role_id)})">Сменить роль</button></td>
     </tr>
