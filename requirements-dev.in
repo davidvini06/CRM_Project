@@ -4,6 +4,7 @@
 -c requirements.txt
 
 pytest
+pytest-playwright
 httpx
 ruff==0.17.6
 pip-tools
