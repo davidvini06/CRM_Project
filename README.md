@@ -181,7 +181,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 | Файл | Что в нём |
 |---|---|
-| `requirements.in` | рабочие зависимости приложения, с ограничениями вроде `bcrypt<4.1` |
+| `requirements.in` | рабочие зависимости приложения |
 | `requirements.txt` | сгенерирован: все рабочие пакеты, включая транзитивные, с точными версиями |
 | `requirements-dev.in` | pytest, httpx, ruff плюс `-r requirements.in` и `-c requirements.txt` |
 | `requirements-dev.txt` | сгенерирован: рабочие пакеты в тех же версиях, что в `requirements.txt`, плюс dev-пакеты |
