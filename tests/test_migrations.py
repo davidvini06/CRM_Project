@@ -1,14 +1,60 @@
-"""Миграции должны накатываться на базу, в которой уже есть данные."""
+"""Миграции должны накатываться на базу, в которой уже есть данные.
 
+Тесты с фикстурой migration_db идут на SQLite и, если задан TEST_POSTGRES_URL,
+ещё и на PostgreSQL. TEST_POSTGRES_URL — подключение с правом CREATE DATABASE
+(например, postgresql://postgres:postgres@localhost:5432/postgres): каждый тест
+создаёт себе отдельную пустую базу и удаляет её после себя.
+"""
+
+import os
+import uuid
 from pathlib import Path
 
+import pytest
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, make_url, text
 
 import config
 from alembic import command
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+TEST_POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
+NO_POSTGRES_REASON = "TEST_POSTGRES_URL не задан — тесты миграций на PostgreSQL пропущены"
+
+
+def _psycopg2_url(url):
+    # В SQLAlchemy 2.1 "postgresql://" означает psycopg (v3), а у нас стоит psycopg2.
+    # settings делает ту же замену, но здесь URL подменяется в обход валидатора.
+    url = make_url(url)
+    if url.drivername == "postgresql":
+        url = url.set(drivername="postgresql+psycopg2")
+    return url
+
+
+@pytest.fixture
+def postgres_db():
+    """URL новой пустой базы PostgreSQL; после теста база удаляется."""
+    if not TEST_POSTGRES_URL:
+        pytest.skip(NO_POSTGRES_REASON)
+    admin_url = _psycopg2_url(TEST_POSTGRES_URL)
+    name = f"crm_migrations_{uuid.uuid4().hex[:12]}"
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE DATABASE "{name}"'))
+    try:
+        yield admin_url.set(database=name).render_as_string(hide_password=False)
+    finally:
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+def migration_db(request, tmp_path):
+    """URL пустой базы: SQLite-файл в tmp_path или отдельная база PostgreSQL."""
+    if request.param == "sqlite":
+        return f"sqlite:///{tmp_path / 'migrations.db'}"
+    return request.getfixturevalue("postgres_db")
 
 
 def _alembic_config(monkeypatch, db_url):
@@ -155,3 +201,13 @@ def test_timestamps_with_timezone_postgres_sql(monkeypatch, capsys):
             f"ALTER TABLE {table} ALTER COLUMN {column} TYPE TIMESTAMP WITHOUT TIME ZONE "
             f"USING {column} AT TIME ZONE 'Europe/Moscow'"
         ) in downgrade_sql
+
+
+def test_full_downgrade_and_upgrade_again(migration_db, monkeypatch):
+    """После downgrade base в базе не должно остаться ничего, что помешает upgrade head
+    (на PostgreSQL — enum-типы dealstatus/taskstatus)."""
+    cfg = _alembic_config(monkeypatch, migration_db)
+
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
