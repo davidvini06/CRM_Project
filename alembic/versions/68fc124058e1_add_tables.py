@@ -97,3 +97,7 @@ def downgrade() -> None:
     op.drop_table('access_roles_rules')
     op.drop_table('roles')
     # ### end Alembic commands ###
+    # drop_table не удаляет enum-типы PostgreSQL, созданные вместе с таблицами:
+    # без этого повторный upgrade падает на CREATE TYPE. В SQLite типов нет.
+    sa.Enum(name='taskstatus').drop(op.get_bind(), checkfirst=True)
+    sa.Enum(name='dealstatus').drop(op.get_bind(), checkfirst=True)
