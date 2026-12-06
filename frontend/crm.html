@@ -918,10 +918,18 @@
 
     const STATUS_LABELS = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
 
-    // С правом update — список для смены статуса, иначе бейдж. Всё из API — через esc().
+    // Можно ли менять запись: полное update или update_own на свою (назначенную на себя) запись.
+    // Сверка с бэкендом: там «своя» — assigned_to_id == user.id (см. check_task_update).
+    function canUpdateRecord(section, item) {
+      return Boolean(hasPermission(section, 'update')
+        || (hasPermission(section, 'update_own') && item.assigned_to_id === currentUserId));
+    }
+
+    // Если запись можно менять (canUpdateRecord) — список для смены статуса, иначе бейдж.
+    // Всё из API — через esc().
     function statusCell(section, item) {
       const label = STATUS_LABELS[item.status] || item.status;
-      if (!hasPermission(section, 'update')) {
+      if (!canUpdateRecord(section, item)) {
         return `<span class="badge ${esc(item.status)}">${esc(label)}</span>`;
       }
       const options = { ...STATUS_LABELS };
