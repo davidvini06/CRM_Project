@@ -6,3 +6,4 @@
 pytest
 httpx
 ruff==0.17.6
+pip-tools
