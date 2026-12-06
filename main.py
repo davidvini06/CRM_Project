@@ -1,4 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from auth.router import router as auth_router
 from api.users import router as user_router
 from api.clients import router as client_router
@@ -19,6 +21,15 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=["X-Total-Count"],  # фронт читает общее количество для пагинации
 )
+
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(request: Request, exc: IntegrityError):
+    # Страховка на случай гонок: явные проверки в эндпоинтах дают более точные ответы,
+    # но если ограничение БД всё же сработало — это конфликт данных, а не 500.
+    return JSONResponse(status_code=409, content={"detail": "Conflict with existing data"})
+
 
 app.include_router(auth_router)
 app.include_router(user_router)

@@ -6,7 +6,7 @@ class CreateClient(BaseModel):
     lastname: str
     email: str
     phone: str
-    assigned_to: int
+    assigned_to: int | None = None  # по умолчанию — текущий пользователь
 
 class UpdateClient(BaseModel):
     firstname: str | None = None

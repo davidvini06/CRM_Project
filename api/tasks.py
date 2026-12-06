@@ -1,4 +1,5 @@
 from fastapi import Depends, HTTPException, APIRouter, Response
+from api.checks import ensure_user_exists
 from api.pagination import Pagination, paginate
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,7 @@ async def create_task(task: TaskCreate, user: User = Depends(get_current_user), 
     await check_permissions(user, 'tasks', 'create', db)
     if db.get(Deal, task.deal_id) is None:
         raise HTTPException(status_code=404, detail="Deal not found")
+    ensure_user_exists(db, task.assigned_to_id)
     task_db = Task(
         deal_id=task.deal_id,
         assigned_to_id=task.assigned_to_id or user.id,
@@ -45,7 +47,9 @@ async def update_task(id: int, update: TaskUpdate, user: User = Depends(get_curr
     task_db = db.query(Task).filter(Task.id == id).first()
     if not task_db:
         raise HTTPException(status_code=404, detail="Task not found")
-    for field, value in update.model_dump(exclude_unset=True, exclude_none=True).items():
+    data = update.model_dump(exclude_unset=True, exclude_none=True)
+    ensure_user_exists(db, data.get('assigned_to_id'))
+    for field, value in data.items():
         setattr(task_db, field, value)
     db.commit()
     db.refresh(task_db)

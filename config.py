@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,5 +13,13 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env")
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def use_psycopg2_driver(cls, url: str) -> str:
+        # В SQLAlchemy 2.1 "postgresql://" по умолчанию означает драйвер psycopg (v3),
+        # а в requirements.txt стоит psycopg2. Явно указанный драйвер не трогаем.
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg2://" + url[len("postgresql://"):]
+        return url
 
 settings = Settings()

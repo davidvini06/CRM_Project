@@ -1,8 +1,9 @@
 from fastapi import Depends, HTTPException, APIRouter, Response
+from api.checks import ensure_user_exists
 from api.pagination import Pagination, paginate
 from sqlalchemy.orm import Session
 from database import get_db
-from models import Client, Deal, User
+from models import Client, Deal, Task, User
 from schema.deals import DealCreate, DealUpdate, DealResponse
 from auth.dependencies import get_current_user, check_permissions
 
@@ -15,6 +16,7 @@ async def create_deal(deal: DealCreate, db: Session = Depends(get_db), user: Use
     await check_permissions(user, 'deals', 'create', db)
     if db.get(Client, deal.client_id) is None:
         raise HTTPException(status_code=404, detail="Client not found")
+    ensure_user_exists(db, deal.assigned_to)
     deal_db = Deal(
         title=deal.title,
         client_id=deal.client_id,
@@ -60,6 +62,8 @@ async def delete_deal(id: int, db: Session = Depends(get_db), user: User = Depen
     deal_db = db.query(Deal).filter(Deal.id == id).first()
     if not deal_db:
         raise HTTPException(status_code=404, detail="Deal not found")
+    if db.query(Task).filter(Task.deal_id == id).first():
+        raise HTTPException(status_code=409, detail="Deal has tasks, delete them first")
     db.delete(deal_db)
     db.commit()
     return deal_db
