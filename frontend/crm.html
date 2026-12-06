@@ -634,7 +634,7 @@
       <input id="c-phone" placeholder="+7 900 000 00 00">
       <div class="modal-footer">
         <button class="btn ghost" onclick="closeModal('modal-add-client')">Отмена</button>
-        <button class="btn" onclick="addClient()">Сохранить</button>
+        <button class="btn" onclick="submitForm(this, addClient)">Сохранить</button>
       </div>
     </div>
   </div>
@@ -649,7 +649,7 @@
       <select id="d-client"></select>
       <div class="modal-footer">
         <button class="btn ghost" onclick="closeModal('modal-add-deal')">Отмена</button>
-        <button class="btn" onclick="addDeal()">Сохранить</button>
+        <button class="btn" onclick="submitForm(this, addDeal)">Сохранить</button>
       </div>
     </div>
   </div>
@@ -670,7 +670,7 @@
       </select>
       <div class="modal-footer">
         <button class="btn ghost" onclick="closeModal('modal-add-task')">Отмена</button>
-        <button class="btn" onclick="addTask()">Сохранить</button>
+        <button class="btn" onclick="submitForm(this, addTask)">Сохранить</button>
       </div>
     </div>
   </div>
@@ -1093,6 +1093,19 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.remove('open');
+    }
+
+    // Отправка формы добавления: кнопка заблокирована, пока идёт запрос, поэтому
+    // двойной клик не создаёт дубль. disabled ставится до первого await — второй клик
+    // уже не срабатывает. Разблокировка в finally: и после успеха, и после ошибки.
+    async function submitForm(button, action) {
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        await action();
+      } finally {
+        button.disabled = false;
+      }
     }
 
     // Очищает поля формы в модальном окне. Вызывать только после успешного сохранения:
