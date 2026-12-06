@@ -265,12 +265,17 @@ def make_e2e_deal(e2e_db, e2e_servers):
     return _make
 
 
-def login(page: Page, servers: E2EServers, email: str, password: str) -> None:
+def login(
+    page: Page, servers: E2EServers, email: str, password: str, *, open_page: bool = True
+) -> None:
     """Открывает страницу, заполняет форму входа и нажимает «Войти».
 
     Результат не проверяет: вход может быть и неуспешным — проверяет вызывающий.
+    open_page=False — войти на уже открытой странице, без перезагрузки (например,
+    после выхода): перезагрузка сама сбросила бы состояние фронта.
     """
-    page.goto(servers.frontend_url)
+    if open_page:
+        page.goto(servers.frontend_url)
     page.locator("#login-email").fill(email)
     page.locator("#login-password").fill(password)
     page.get_by_role("button", name="Войти", exact=True).click()

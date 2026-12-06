@@ -490,7 +490,7 @@
         <div class="nav-item" id="nav-users" onclick="showSection('users', this)" style="display:none">
           <span class="nav-icon">🛡️</span> Пользователи
         </div>
-        <div class="nav-item active" onclick="showSection('clients', this)">
+        <div class="nav-item active" id="nav-clients" onclick="showSection('clients', this)">
           <span class="nav-icon">👥</span> Клиенты
         </div>
         <div class="nav-item" onclick="showSection('deals', this)">
@@ -767,8 +767,37 @@
     function doLogout() {
       token = '';
       localStorage.removeItem('crm_token');
+      resetSessionState();
       document.getElementById('app').style.display = 'none';
       document.getElementById('login-screen').style.display = 'flex';
+    }
+
+    // Таблицы в том виде, в каком они были при загрузке страницы («Загрузка...»).
+    const SECTIONS = ['clients', 'deals', 'tasks', 'users'];
+    const initialTableHtml = Object.fromEntries(
+      SECTIONS.map(name => [name, document.getElementById(name + '-tbody').innerHTML])
+    );
+
+    // Сбрасывает всё, что осталось от предыдущего пользователя: следующий вход на этой
+    // же странице не должен увидеть ни его данных, ни его прав.
+    function resetSessionState() {
+      userPermissions = {};
+      ['login-email', 'login-password', 'reg-firstname', 'reg-lastname', 'reg-email',
+        'reg-password', 'reg-password2'].forEach(id => { document.getElementById(id).value = ''; });
+      SECTIONS.forEach(name => {
+        currentPage[name] = 0;
+        document.getElementById(name + '-tbody').innerHTML = initialTableHtml[name];
+        document.getElementById(name + '-pager').replaceChildren();
+      });
+      document.getElementById('user-label').textContent = '—';
+      document.getElementById('nav-users').style.display = 'none';
+      document.querySelectorAll('.modal-overlay').forEach(modal => {
+        resetModalForm(modal.id);
+        closeModal(modal.id);
+      });
+      rolesById = new Map();
+      document.getElementById('role-select').replaceChildren();
+      hideToast();
     }
 
     async function enterApp(email) {
@@ -776,17 +805,16 @@
       document.getElementById('app').style.display = 'flex';
       document.getElementById('user-label').textContent = email || 'Сотрудник';
       await loadPermissions();
-      loadClients();
+      // После входа всегда «Клиенты», а не раздел, открытый предыдущим пользователем.
+      showSection('clients', document.getElementById('nav-clients'));
     }
 
     async function loadPermissions() {
       const data = await api('/permissions');
-      if (!data) return;
       userPermissions = {};
-      data.forEach(p => { userPermissions[p.resource] = p; });
-      if (hasPermission('users', 'update')) {
-        document.getElementById('nav-users').style.display = '';
-      }
+      if (data) data.forEach(p => { userPermissions[p.resource] = p; });
+      // В обе стороны: пункт скрывается, если права нет (или права не загрузились).
+      document.getElementById('nav-users').style.display = hasPermission('users', 'update') ? '' : 'none';
     }
 
     function hasPermission(resource, action) {
@@ -1141,13 +1169,25 @@
     }
 
     // ── TOAST ──
+    let toastTimer = null;
+
+    function hideToast() {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+      const t = document.getElementById('toast');
+      t.classList.remove('show');
+      t.textContent = '';
+    }
+
     function toast(msg, isError = false) {
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.style.borderColor = isError ? 'var(--red)' : 'var(--border)';
       t.style.color = isError ? 'var(--red)' : 'var(--text)';
       t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 3000);
+      // Таймер храним, чтобы hideToast мог его отменить при выходе.
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
     }
 
     // ── INIT ──
