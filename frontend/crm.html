@@ -938,7 +938,7 @@
         phone: document.getElementById('c-phone').value
       };
       const res = await api('/clients/', 'POST', body);
-      if (res) { closeModal('modal-add-client'); loadClients(); toast('Клиент добавлен'); }
+      if (res) { resetModalForm('modal-add-client'); closeModal('modal-add-client'); loadClients(); toast('Клиент добавлен'); }
     }
 
     async function deleteClient(id) {
@@ -975,7 +975,7 @@
         status: 'new'
       };
       const res = await api('/deals/', 'POST', body);
-      if (res) { closeModal('modal-add-deal'); loadDeals(); toast('Сделка добавлена'); }
+      if (res) { resetModalForm('modal-add-deal'); closeModal('modal-add-deal'); loadDeals(); toast('Сделка добавлена'); }
     }
 
     async function deleteDeal(id) {
@@ -1011,7 +1011,7 @@
         status: document.getElementById('t-status').value
       };
       const res = await api('/tasks/', 'POST', body);
-      if (res) { closeModal('modal-add-task'); loadTasks(); toast('Задача добавлена'); }
+      if (res) { resetModalForm('modal-add-task'); closeModal('modal-add-task'); loadTasks(); toast('Задача добавлена'); }
     }
 
     async function deleteTask(id) {
@@ -1093,6 +1093,16 @@
 
     function closeModal(id) {
       document.getElementById(id).classList.remove('open');
+    }
+
+    // Очищает поля формы в модальном окне. Вызывать только после успешного сохранения:
+    // при ошибке и по «Отмене» введённое остаётся.
+    function resetModalForm(id) {
+      const modal = document.getElementById(id);
+      modal.querySelectorAll('input, textarea').forEach(el => { el.value = ''; });
+      // Первый вариант — значение по умолчанию (статус задачи — «Новая»).
+      // Списки клиентов и сделок всё равно заново заполняются при открытии окна.
+      modal.querySelectorAll('select').forEach(el => { el.selectedIndex = 0; });
     }
 
     document.querySelectorAll('.modal-overlay').forEach(o => {
