@@ -1,5 +1,7 @@
 # CRM Project
 
+[![CI](https://github.com/davidvini06/CRM_Project/actions/workflows/ci.yml/badge.svg)](https://github.com/davidvini06/CRM_Project/actions/workflows/ci.yml)
+
 Внутренняя CRM-система для управления клиентами, сделками и задачами. Бэкенд на FastAPI, фронтенд на чистом HTML/JS.
 
 ## Стек
