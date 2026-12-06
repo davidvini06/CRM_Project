@@ -15,6 +15,16 @@ FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL, JWT-авторизация, ф�
 - Сервер: `uvicorn main:app --reload`
 - Миграции: `alembic revision --autogenerate -m "..."`, затем `alembic upgrade head`
 
+## Хук ruff
+После каждого Edit/Write хук `.claude/hooks/ruff_after_edit.py` (подключён в `.claude/settings.json`)
+запускает для изменённого `.py`-файла `ruff format` и `ruff check --fix`.
+- Если ruff не смог исправить всё сам, хук возвращает код 2 и вывод ruff — исправь эти ошибки
+  в том же файле, не отключая правила.
+- Файлы из `extend-exclude` в `pyproject.toml` (`alembic/versions`) хук не трогает:
+  ruff запускается с `--force-exclude`, иначе явно переданный файл проверялся бы несмотря на exclude.
+- ruff берётся из `.venv/bin/ruff`, если он есть, иначе из PATH.
+- Тесты хука: `tests/test_ruff_hook.py`.
+
 ## Правила
 - Каждый эндпоинт, кроме `/login` и `/register`, начинается с `check_permissions(user, '<resource>', '<action>', db)`.
 - PUT обновляет только переданные поля: `update.model_dump(exclude_unset=True, exclude_none=True)`.

@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 .venv/
 .idea/
+.claude/settings.local.json
