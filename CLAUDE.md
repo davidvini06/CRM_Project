@@ -14,6 +14,15 @@ FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL, JWT-авторизация, ф�
 - Линтер: `ruff check .` (автоисправление — `ruff check --fix .`), форматирование: `ruff format .`
 - Сервер: `uvicorn main:app --reload`
 - Миграции: `alembic revision --autogenerate -m "..."`, затем `alembic upgrade head`
+- Установка для разработки: `pip install -r requirements-dev.txt`
+
+## Зависимости
+- Руками правим только `requirements.in` (приложение) и `requirements-dev.in` (тесты, линтер).
+  `requirements.txt` и `requirements-dev.txt` генерирует pip-compile — вручную их не редактируем.
+- После правки `.in` — оба файла, по порядку (dev зависит от `requirements.txt`):
+  `pip-compile --strip-extras requirements.in`, затем `pip-compile --strip-extras requirements-dev.in`.
+  Коммитим `.in` и `.txt` вместе.
+- Обновление: `--upgrade-package <пакет>` (один) или `--upgrade` (все) — для обоих файлов, в том же порядке.
 
 ## Хук ruff
 После каждого Edit/Write хук `.claude/hooks/ruff_after_edit.py` (подключён в `.claude/settings.json`)

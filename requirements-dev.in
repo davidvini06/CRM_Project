@@ -1,0 +1,9 @@
+# Зависимости для разработки: тесты и линтер. После правки: pip-compile requirements-dev.in
+# Рабочие зависимости — те же пакеты и ровно те же версии, что в requirements.txt.
+-r requirements.in
+-c requirements.txt
+
+pytest
+httpx
+ruff==0.17.6
+pip-tools

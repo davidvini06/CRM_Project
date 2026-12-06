@@ -53,7 +53,10 @@ CRM_Project/
 ├── database.py
 ├── config.py
 ├── seed.py               # Роли и матрица прав
-├── requirements.txt
+├── requirements.in       # Рабочие зависимости (правим руками)
+├── requirements.txt      # Сгенерирован pip-compile из requirements.in
+├── requirements-dev.in   # Зависимости для разработки (правим руками)
+├── requirements-dev.txt  # Сгенерирован pip-compile: рабочие + dev
 ├── CLAUDE.md             # Правила проекта для Claude Code
 └── .env
 ```
@@ -69,9 +72,19 @@ cd CRM_Project
 
 ### 2. Установить зависимости
 
+Для разработки — всё, включая pytest и ruff:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+На сервере — только то, что нужно приложению:
+
 ```bash
 pip install -r requirements.txt
 ```
+
+Версии в обоих файлах закреплены, подробнее — в разделе «Зависимости».
 
 ### 3. Создать `.env` файл
 
@@ -141,7 +154,7 @@ ruff format .          # отформатировать код
 ruff format --check .  # только проверить форматирование (для CI)
 ```
 
-Версия ruff зафиксирована в `requirements.txt`, чтобы форматирование у всех совпадало.
+Версия ruff зафиксирована в `requirements-dev.in`, чтобы форматирование у всех совпадало.
 
 Коммит с массовым форматированием указан в `.git-blame-ignore-revs`, чтобы `git blame` показывал настоящего автора строки. GitHub учитывает этот файл сам, локально его нужно включить один раз:
 
@@ -161,3 +174,51 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 | Need Assignment | — | — | — | — |
 
 > После регистрации пользователь получает роль **Need Assignment**. Администратор назначает нужную роль через раздел "Пользователи".
+
+## Зависимости
+
+Версии закреплены через [pip-tools](https://pip-tools.readthedocs.io/): руками правятся только `.in`-файлы, `.txt` генерирует `pip-compile`.
+
+| Файл | Что в нём |
+|---|---|
+| `requirements.in` | рабочие зависимости приложения, с ограничениями вроде `bcrypt<4.1` |
+| `requirements.txt` | сгенерирован: все рабочие пакеты, включая транзитивные, с точными версиями |
+| `requirements-dev.in` | pytest, httpx, ruff плюс `-r requirements.in` и `-c requirements.txt` |
+| `requirements-dev.txt` | сгенерирован: рабочие пакеты в тех же версиях, что в `requirements.txt`, плюс dev-пакеты |
+
+`-r requirements.in` включает рабочие пакеты в dev-файл, `-c requirements.txt` закрепляет их на тех же версиях, что и на сервере.
+
+pip-tools ставится отдельно: `pip install pip-tools`. Компилировать нужно под тем же Python, что и в CI (3.14): версия Python записана в шапке `.txt`-файлов.
+
+### Добавить пакет
+
+1. Дописать пакет в `requirements.in` (нужен приложению) или в `requirements-dev.in` (только для тестов и разработки).
+2. Сгенерировать файлы — всегда оба и в этом порядке, потому что dev-файл зависит от `requirements.txt`:
+
+   ```bash
+   pip-compile --strip-extras requirements.in
+   pip-compile --strip-extras requirements-dev.in
+   ```
+
+3. Поставить: `pip install -r requirements-dev.txt`.
+4. Закоммитить `.in` и `.txt` вместе.
+
+`--strip-extras` обязателен: `requirements.txt` служит файлом ограничений (`-c`), а pip не принимает extras вроде `uvicorn[standard]` в ограничениях.
+
+### Обновить версии
+
+Один пакет:
+
+```bash
+pip-compile --strip-extras --upgrade-package fastapi requirements.in
+pip-compile --strip-extras --upgrade-package fastapi requirements-dev.in
+```
+
+Все пакеты сразу:
+
+```bash
+pip-compile --strip-extras --upgrade requirements.in
+pip-compile --strip-extras --upgrade requirements-dev.in
+```
+
+Затем `pip install -r requirements-dev.txt`, `pytest` и коммит обоих `.txt`.
