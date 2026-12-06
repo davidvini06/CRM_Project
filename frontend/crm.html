@@ -321,6 +321,25 @@
       font-size: 13px;
     }
 
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .pager:empty {
+      display: none;
+    }
+
+    .btn:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+
     /* modal */
     .modal-overlay {
       position: fixed;
@@ -508,6 +527,7 @@
               </tbody>
             </table>
           </div>
+          <div class="pager" id="clients-pager"></div>
         </section>
 
         <!-- DEALS -->
@@ -535,6 +555,7 @@
               </tbody>
             </table>
           </div>
+          <div class="pager" id="deals-pager"></div>
         </section>
 
         <!-- USERS -->
@@ -562,6 +583,7 @@
               </tbody>
             </table>
           </div>
+          <div class="pager" id="users-pager"></div>
         </section>
 
         <!-- TASKS -->
@@ -589,6 +611,7 @@
               </tbody>
             </table>
           </div>
+          <div class="pager" id="tasks-pager"></div>
         </section>
 
       </main>
@@ -714,7 +737,7 @@
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        err.textContent = data.detail || 'Ошибка регистрации';
+        err.textContent = data.detail ? errorText(data.detail) : 'Ошибка регистрации';
         err.style.display = 'block';
         return;
       }
@@ -776,7 +799,29 @@
       return p && p['can_' + action];
     }
 
+    // ── ESCAPING ──
+    // Всё, что пришло от пользователя/API, перед вставкой в innerHTML пропускаем через esc()
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     // ── API HELPERS ──
+    // FastAPI отдаёт detail строкой, а при ошибке валидации (422) — списком объектов.
+    function errorText(detail) {
+      if (Array.isArray(detail)) {
+        return detail.map(d => {
+          const field = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : '';
+          return field ? `${field}: ${d.msg}` : d.msg;
+        }).join('; ') || 'Ошибка валидации';
+      }
+      return detail || 'Что-то пошло не так';
+    }
+
     async function api(path, method = 'GET', body = null) {
       const opts = {
         method,
@@ -791,10 +836,71 @@
       }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        toast(data.detail || 'Что-то пошло не так', true);
+        toast(errorText(data.detail), true);
         return null;
       }
       return res.json();
+    }
+
+    // ── PAGINATION ──
+    const PAGE_SIZE = 20;
+    const currentPage = { clients: 0, deals: 0, tasks: 0, users: 0 };
+
+    // GET списка одной страницы. Возвращает { items, total } или null при ошибке.
+    async function apiPage(path, page, limit = PAGE_SIZE) {
+      const res = await fetch(`${API}${path}?skip=${page * limit}&limit=${limit}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.status === 401) { doLogout(); return null; }
+      if (res.status === 403) { toast('У вас нет прав на это действие', true); return null; }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        toast(errorText(data.detail), true);
+        return null;
+      }
+      const items = await res.json();
+      const total = parseInt(res.headers.get('X-Total-Count'), 10);
+      return { items, total: Number.isNaN(total) ? items.length : total };
+    }
+
+    // Загружает страницу раздела; если после удаления страница опустела — откатывается назад.
+    async function loadPage(name, path) {
+      let data = await apiPage(path, currentPage[name]);
+      while (data && !data.items.length && currentPage[name] > 0) {
+        currentPage[name] = Math.max(0, Math.ceil(data.total / PAGE_SIZE) - 1);
+        data = await apiPage(path, currentPage[name]);
+      }
+      renderPager(name, data ? data.total : 0);
+      return data ? data.items : null;
+    }
+
+    function renderPager(name, total) {
+      const pager = document.getElementById(name + '-pager');
+      pager.replaceChildren();
+      if (total <= PAGE_SIZE) return;
+
+      const page = currentPage[name];
+      const pages = Math.ceil(total / PAGE_SIZE);
+      const loaders = { clients: loadClients, deals: loadDeals, tasks: loadTasks, users: loadUsers };
+
+      const prev = document.createElement('button');
+      prev.className = 'btn ghost sm';
+      prev.textContent = '← Назад';
+      prev.disabled = page === 0;
+      prev.onclick = () => { currentPage[name]--; loaders[name](); };
+
+      const info = document.createElement('span');
+      const from = page * PAGE_SIZE + 1;
+      const to = Math.min((page + 1) * PAGE_SIZE, total);
+      info.textContent = `${from}–${to} из ${total}`;
+
+      const next = document.createElement('button');
+      next.className = 'btn ghost sm';
+      next.textContent = 'Вперёд →';
+      next.disabled = page >= pages - 1;
+      next.onclick = () => { currentPage[name]++; loaders[name](); };
+
+      pager.append(prev, info, next);
     }
 
     // ── NAV ──
@@ -813,7 +919,7 @@
 
     // ── CLIENTS ──
     async function loadClients() {
-      const data = await api('/clients/');
+      const data = await loadPage('clients', '/clients/');
       const tbody = document.getElementById('clients-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет клиентов — добавьте первого</div></td></tr>';
@@ -821,35 +927,35 @@
       }
       tbody.innerHTML = data.map(c => `
     <tr>
-      <td>${c.firstname || c.first_name} ${c.lastname || c.last_name}</td>
-      <td>${c.email}</td>
-      <td>${c.phone}</td>
-      <td><button class="btn danger sm" onclick="deleteClient(${c.id})">Удалить</button></td>
+      <td>${esc(c.firstname)} ${esc(c.lastname)}</td>
+      <td>${esc(c.email)}</td>
+      <td>${esc(c.phone)}</td>
+      <td><button class="btn danger sm" onclick="deleteClient(${Number(c.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
 
     async function addClient() {
       const body = {
-        first_name: document.getElementById('c-firstname').value,
-        last_name: document.getElementById('c-lastname').value,
+        firstname: document.getElementById('c-firstname').value,
+        lastname: document.getElementById('c-lastname').value,
         email: document.getElementById('c-email').value,
-        phone: document.getElementById('c-phone').value,
-        assigned_to: 1
+        phone: document.getElementById('c-phone').value
       };
       const res = await api('/clients/', 'POST', body);
       if (res) { closeModal('modal-add-client'); loadClients(); toast('Клиент добавлен'); }
     }
 
     async function deleteClient(id) {
-      await api(`/clients/${id}`, 'DELETE');
+      const res = await api(`/clients/${id}`, 'DELETE');
+      if (!res) return;  // ошибку уже показал api()
       loadClients();
       toast('Клиент удалён');
     }
 
     // ── DEALS ──
     async function loadDeals() {
-      const data = await api('/deals/');
+      const data = await loadPage('deals', '/deals/');
       const tbody = document.getElementById('deals-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет сделок — добавьте первую</div></td></tr>';
@@ -858,10 +964,10 @@
       const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
       tbody.innerHTML = data.map(d => `
     <tr>
-      <td>${d.title}</td>
-      <td>#${d.client_id}</td>
-      <td><span class="badge ${d.status}">${statusLabel[d.status] || d.status}</span></td>
-      <td><button class="btn danger sm" onclick="deleteDeal(${d.id})">Удалить</button></td>
+      <td>${esc(d.title)}</td>
+      <td>#${esc(d.client_id)}</td>
+      <td><span class="badge ${esc(d.status)}">${esc(statusLabel[d.status] || d.status)}</span></td>
+      <td><button class="btn danger sm" onclick="deleteDeal(${Number(d.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
@@ -878,14 +984,15 @@
     }
 
     async function deleteDeal(id) {
-      await api(`/deals/${id}`, 'DELETE');
+      const res = await api(`/deals/${id}`, 'DELETE');
+      if (!res) return;  // ошибку уже показал api()
       loadDeals();
       toast('Сделка удалена');
     }
 
     // ── TASKS ──
     async function loadTasks() {
-      const data = await api('/tasks/');
+      const data = await loadPage('tasks', '/tasks/');
       const tbody = document.getElementById('tasks-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Нет задач — добавьте первую</div></td></tr>';
@@ -894,10 +1001,10 @@
       const statusLabel = { new: 'Новая', in_progress: 'В работе', completed: 'Завершена' };
       tbody.innerHTML = data.map(t => `
     <tr>
-      <td>${t.description}</td>
-      <td>#${t.deal_id}</td>
-      <td><span class="badge ${t.status}">${statusLabel[t.status] || t.status}</span></td>
-      <td><button class="btn danger sm" onclick="deleteTask(${t.id})">Удалить</button></td>
+      <td>${esc(t.description)}</td>
+      <td>#${esc(t.deal_id)}</td>
+      <td><span class="badge ${esc(t.status)}">${esc(statusLabel[t.status] || t.status)}</span></td>
+      <td><button class="btn danger sm" onclick="deleteTask(${Number(t.id)})">Удалить</button></td>
     </tr>
   `).join('');
     }
@@ -913,7 +1020,8 @@
     }
 
     async function deleteTask(id) {
-      await api(`/tasks/${id}`, 'DELETE');
+      const res = await api(`/tasks/${id}`, 'DELETE');
+      if (!res) return;  // ошибку уже показал api()
       loadTasks();
       toast('Задача удалена');
     }
@@ -922,9 +1030,7 @@
     const roleNames = { 1: 'Admin', 2: 'Manager', 3: 'Executor', 4: 'Need Assignment' };
 
     async function loadUsers() {
-      const data = await api('/users/');
-      console.log('users data:', data);
-      console.log('tbody:', document.getElementById('users-tbody'));
+      const data = await loadPage('users', '/users/');
       const tbody = document.getElementById('users-tbody');
       if (!data || !data.length) {
         tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state">Нет пользователей</div></td></tr>';
@@ -932,11 +1038,11 @@
       }
       tbody.innerHTML = data.map(u => `
     <tr>
-      <td>${u.firstname ?? ''} ${u.lastname ?? ''}</td>
-      <td>${u.email}</td>
+      <td>${esc(u.firstname)} ${esc(u.lastname)}</td>
+      <td>${esc(u.email)}</td>
       <td>${roleNames[u.role_id] || '—'}</td>
       <td>${u.is_active ? '✅' : '❌'}</td>
-      <td><button class="btn ghost sm" onclick="openRoleModal(${u.id}, ${u.role_id})">Сменить роль</button></td>
+      <td><button class="btn ghost sm" onclick="openRoleModal(${Number(u.id)}, ${Number(u.role_id)})">Сменить роль</button></td>
     </tr>
   `).join('');
     }
@@ -984,18 +1090,20 @@
     });
 
     async function populateClientSelect() {
-      const data = await api('/clients/');
+      const page = await apiPage('/clients/', 0, 100);  // 100 — максимум API
+      const data = page && page.items;
       const sel = document.getElementById('d-client');
       sel.innerHTML = data ? data.map(c =>
-        `<option value="${c.id}">${c.firstname || c.first_name} ${c.lastname || c.last_name}</option>`
+        `<option value="${esc(c.id)}">${esc(c.firstname)} ${esc(c.lastname)}</option>`
       ).join('') : '';
     }
 
     async function populateDealSelect() {
-      const data = await api('/deals/');
+      const page = await apiPage('/deals/', 0, 100);  // 100 — максимум API
+      const data = page && page.items;
       const sel = document.getElementById('t-deal');
       sel.innerHTML = data ? data.map(d =>
-        `<option value="${d.id}">${d.title}</option>`
+        `<option value="${esc(d.id)}">${esc(d.title)}</option>`
       ).join('') : '';
     }
 

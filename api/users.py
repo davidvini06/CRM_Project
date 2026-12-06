@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
+from api.pagination import Pagination, paginate
 from auth.dependencies import get_current_user, check_permissions
 from database import get_db
 from sqlalchemy.orm import Session
@@ -16,10 +17,9 @@ async def get_user(user_id: int, users: User = Depends(get_current_user), db: Se
     return db_user
 
 @router.get('/', response_model=list[UserResponse])
-async def get_all_users(user:User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def get_all_users(response: Response, pagination: Pagination = Depends(), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     await check_permissions(user, 'users', 'read', db)
-    db_users = db.query(User).all()
-    return db_users
+    return paginate(db.query(User), pagination, response, User.id)
 
 @router.put('/{user_id}', response_model=UserResponse)
 async def update_user(user_id: int, update: UserUpdate ,user:User = Depends(get_current_user), db: Session = Depends(get_db)):

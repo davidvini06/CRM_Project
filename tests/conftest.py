@@ -2,11 +2,11 @@ import os
 
 # config.Settings читает переменные окружения при импорте — задаём их до импорта приложения.
 os.environ.setdefault("DATABASE_URL", "sqlite://")
-os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-at-least-32-bytes-long")
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -27,6 +27,8 @@ def db():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    # В SQLite внешние ключи по умолчанию выключены — включаем, чтобы тесты вели себя как PostgreSQL.
+    event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
     Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine, autoflush=False)()
     seed(session)

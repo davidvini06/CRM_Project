@@ -84,3 +84,15 @@ def test_explicit_null_does_not_break_update(client, make_user, auth, sample_dea
                       headers=auth(admin))
     assert resp.status_code == 200
     assert resp.json()["status"] == "in_progress"
+
+
+def test_create_client_like_frontend_does(client, make_user, auth):
+    """Тело запроса как в addClient() во frontend/crm.html."""
+    admin = make_user("admin")
+    resp = client.post("/clients/", json={"firstname": "Анна", "lastname": "Смирнова",
+                                          "email": "anna@example.com", "phone": "+79990000000",
+                                          "assigned_to": admin.id}, headers=auth(admin))
+
+    assert resp.status_code == 200
+    assert resp.json()["firstname"] == "Анна"
+    assert resp.json()["lastname"] == "Смирнова"
