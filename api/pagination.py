@@ -11,6 +11,7 @@ TOTAL_COUNT_HEADER = "X-Total-Count"
 @dataclass
 class Pagination:
     """Параметры ?skip=&limit= для списков. Подключается через Depends()."""
+
     skip: int = Query(0, ge=0, description="Сколько записей пропустить")
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT, description="Сколько записей вернуть")
 

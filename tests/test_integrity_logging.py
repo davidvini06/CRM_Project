@@ -1,4 +1,5 @@
 """Обработчик IntegrityError пишет исходную ошибку в лог, а клиенту отдаёт только общий 409."""
+
 import asyncio
 import json
 import logging
@@ -12,12 +13,15 @@ DB_DETAILS = 'duplicate key value violates unique constraint "clients_email_key"
 
 
 def _request() -> Request:
-    return Request({"type": "http", "method": "POST", "path": "/clients/",
-                    "query_string": b"", "headers": []})
+    return Request(
+        {"type": "http", "method": "POST", "path": "/clients/", "query_string": b"", "headers": []}
+    )
 
 
 def test_integrity_error_is_logged_and_hidden_from_client(caplog):
-    exc = IntegrityError("INSERT INTO clients ...", {"email": "a@example.com"}, Exception(DB_DETAILS))
+    exc = IntegrityError(
+        "INSERT INTO clients ...", {"email": "a@example.com"}, Exception(DB_DETAILS)
+    )
 
     with caplog.at_level(logging.WARNING, logger="main"):
         resp = asyncio.run(integrity_error_handler(_request(), exc))

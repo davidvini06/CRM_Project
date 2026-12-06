@@ -1,9 +1,9 @@
 from sqlalchemy.orm import Session
 
 from database import SessionLocal
-from models import Role, AccessRoleRule
+from models import AccessRoleRule, Role
 
-RESOURCES = ['users', 'clients', 'deals', 'tasks']
+RESOURCES = ["users", "clients", "deals", "tasks"]
 
 FULL = dict(can_read=True, can_create=True, can_update=True, can_delete=True)
 READ_CREATE = dict(can_read=True, can_create=True, can_update=False, can_delete=False)
@@ -12,10 +12,10 @@ NONE = dict(can_read=False, can_create=False, can_update=False, can_delete=False
 
 # Матрица прав — должна совпадать с таблицей "Роли" в README.
 PERMISSIONS: dict[str, dict[str, dict[str, bool]]] = {
-    'admin': {r: FULL for r in RESOURCES},
-    'manager': {'users': NONE, 'clients': READ_CREATE, 'deals': READ_CREATE, 'tasks': READ_CREATE},
-    'executor': {'users': NONE, 'clients': READ_ONLY, 'deals': READ_ONLY, 'tasks': READ_ONLY},
-    'need_assignment': {r: NONE for r in RESOURCES},
+    "admin": {r: FULL for r in RESOURCES},
+    "manager": {"users": NONE, "clients": READ_CREATE, "deals": READ_CREATE, "tasks": READ_CREATE},
+    "executor": {"users": NONE, "clients": READ_ONLY, "deals": READ_ONLY, "tasks": READ_ONLY},
+    "need_assignment": {r: NONE for r in RESOURCES},
 }
 
 
@@ -31,10 +31,14 @@ def seed_permissions(db: Session) -> None:
     for role_name, resources in PERMISSIONS.items():
         role = db.query(Role).filter(Role.name == role_name).one()
         for resource, flags in resources.items():
-            rule = db.query(AccessRoleRule).filter(
-                AccessRoleRule.role_id == role.id,
-                AccessRoleRule.resource == resource,
-            ).first()
+            rule = (
+                db.query(AccessRoleRule)
+                .filter(
+                    AccessRoleRule.role_id == role.id,
+                    AccessRoleRule.resource == resource,
+                )
+                .first()
+            )
             if rule is None:
                 db.add(AccessRoleRule(role_id=role.id, resource=resource, **flags))
             else:

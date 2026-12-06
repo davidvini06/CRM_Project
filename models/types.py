@@ -15,6 +15,7 @@ class UTCDateTime(TypeDecorator):
     SQLite пояс не хранит: при записи приводим время к UTC, а при чтении
     считаем время без пояса временем в UTC.
     """
+
     impl = DateTime(timezone=True)
     cache_ok = True
 

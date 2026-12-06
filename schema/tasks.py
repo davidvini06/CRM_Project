@@ -11,10 +11,12 @@ class TaskCreate(BaseModel):
     description: str
     status: TaskStatus = TaskStatus.NEW
 
+
 class TaskUpdate(BaseModel):
     description: str | None = None
     status: TaskStatus | None = None
     assigned_to_id: int | None = None
+
 
 class TaskResponse(BaseModel):
     id: int

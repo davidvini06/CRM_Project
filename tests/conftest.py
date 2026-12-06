@@ -79,8 +79,13 @@ def auth():
 @pytest.fixture
 def sample_client(db, make_user):
     owner = make_user("manager")
-    c = Client(firstname="Ivan", lastname="Petrov", email="ivan@example.com",
-               phone="+70000000000", assigned_to=owner.id)
+    c = Client(
+        firstname="Ivan",
+        lastname="Petrov",
+        email="ivan@example.com",
+        phone="+70000000000",
+        assigned_to=owner.id,
+    )
     db.add(c)
     db.commit()
     db.refresh(c)
@@ -89,8 +94,12 @@ def sample_client(db, make_user):
 
 @pytest.fixture
 def sample_deal(db, sample_client):
-    d = Deal(client_id=sample_client.id, title="Поставка труб",
-             status=DealStatus.IN_PROGRESS, assigned_to=sample_client.assigned_to)
+    d = Deal(
+        client_id=sample_client.id,
+        title="Поставка труб",
+        status=DealStatus.IN_PROGRESS,
+        assigned_to=sample_client.assigned_to,
+    )
     db.add(d)
     db.commit()
     db.refresh(d)
