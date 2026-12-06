@@ -5,7 +5,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.conftest import login
+from tests.e2e.conftest import login, unique_suffix
 
 pytestmark = pytest.mark.e2e
 
@@ -48,3 +48,42 @@ def test_password_field_is_empty_after_logout(page: Page, e2e_servers):
     _logout(page)
 
     expect(page.locator("#login-password")).to_have_value("")
+
+
+def test_form_open_at_logout_is_closed_and_cleared(page: Page, e2e_servers, make_e2e_user):
+    manager = make_e2e_user("manager")
+    draft_email = f"draft-{unique_suffix()}@example.com"
+
+    login(page, e2e_servers, e2e_servers.admin_email, e2e_servers.admin_password)
+    expect(page.locator("#nav-users")).to_be_visible()
+    page.locator("#section-clients").get_by_role("button", name="+ Добавить").click()
+    modal = page.locator("#modal-add-client")
+    modal.locator("#c-firstname").fill("Draft")
+    modal.locator("#c-lastname").fill("Client")
+    modal.locator("#c-email").fill(draft_email)
+    modal.locator("#c-phone").fill("+70000000000")
+
+    # Сессия истекла: на сохранение сервер отвечает 401, и api() вызывает doLogout,
+    # пока форма ещё открыта (кнопку «Выйти» при открытом окне не нажать).
+    page.route(
+        lambda url: url.split("?")[0].endswith("/clients/"),
+        lambda route: (
+            route.fulfill(status=401, json={"detail": "Could not validate credentials"})
+            if route.request.method == "POST"
+            else route.continue_()
+        ),
+    )
+    modal.get_by_role("button", name="Сохранить").click()
+    expect(page.locator("#login-screen")).to_be_visible()
+    page.unroute_all()
+
+    with page.expect_response(lambda r: r.request.method == "GET" and "/clients/" in r.url):
+        login(page, e2e_servers, manager.email, manager.password, open_page=False)
+
+    expect(modal).to_be_hidden()
+    expect(page.locator("body")).not_to_contain_text(draft_email)
+    # Введённое остаётся в value полей, а не в тексте страницы: открываем форму сами.
+    page.locator("#section-clients").get_by_role("button", name="+ Добавить").click()
+    expect(modal).to_be_visible()
+    for field in ("#c-firstname", "#c-lastname", "#c-email", "#c-phone"):
+        expect(modal.locator(field)).to_have_value("")

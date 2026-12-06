@@ -791,6 +791,13 @@
       });
       document.getElementById('user-label').textContent = '—';
       document.getElementById('nav-users').style.display = 'none';
+      document.querySelectorAll('.modal-overlay').forEach(modal => {
+        resetModalForm(modal.id);
+        closeModal(modal.id);
+      });
+      rolesById = new Map();
+      document.getElementById('role-select').replaceChildren();
+      hideToast();
     }
 
     async function enterApp(email) {
@@ -1162,13 +1169,25 @@
     }
 
     // ── TOAST ──
+    let toastTimer = null;
+
+    function hideToast() {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+      const t = document.getElementById('toast');
+      t.classList.remove('show');
+      t.textContent = '';
+    }
+
     function toast(msg, isError = false) {
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.style.borderColor = isError ? 'var(--red)' : 'var(--border)';
       t.style.color = isError ? 'var(--red)' : 'var(--text)';
       t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 3000);
+      // Таймер храним, чтобы hideToast мог его отменить при выходе.
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
     }
 
     // ── INIT ──
