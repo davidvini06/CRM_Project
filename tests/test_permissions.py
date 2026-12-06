@@ -72,3 +72,42 @@ def test_seed_is_idempotent(db):
     seed(db)
     assert db.query(AccessRoleRule).count() == before == 16
     assert db.query(Role).count() == 4
+
+
+def test_admin_cannot_deactivate_himself(client, db, make_user, auth):
+    admin = make_user("admin")
+
+    resp = client.delete(f"/users/{admin.id}", headers=auth(admin))
+
+    assert resp.status_code == 400
+    db.refresh(admin)
+    assert admin.is_active is True
+
+
+def test_admin_cannot_change_own_role(client, db, make_user, auth):
+    admin = make_user("admin")
+    admin_role_id = admin.role_id
+    executor_role = db.query(Role).filter(Role.name == "executor").one()
+
+    resp = client.patch(f"/users/{admin.id}", json={"role_id": executor_role.id},
+                        headers=auth(admin))
+
+    assert resp.status_code == 400
+    db.refresh(admin)
+    assert admin.role_id == admin_role_id
+
+
+def test_admin_can_deactivate_and_change_role_of_other_user(client, db, make_user, auth):
+    admin = make_user("admin")
+    other = make_user("manager")
+    executor_role = db.query(Role).filter(Role.name == "executor").one()
+
+    resp = client.patch(f"/users/{other.id}", json={"role_id": executor_role.id},
+                        headers=auth(admin))
+    assert resp.status_code == 200
+    assert resp.json()["role_id"] == executor_role.id
+
+    resp = client.delete(f"/users/{other.id}", headers=auth(admin))
+    assert resp.status_code == 200
+    db.refresh(other)
+    assert other.is_active is False

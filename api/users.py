@@ -36,6 +36,8 @@ async def update_user(user_id: int, update: UserUpdate ,user:User = Depends(get_
 @router.delete('/{user_id}', response_model=UserResponse)
 async def delete_user(user_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     await check_permissions(user, 'users', 'delete', db)
+    if user_id == user.id:
+        raise HTTPException(status_code=400, detail="You cannot deactivate yourself")
     db_user = db.query(User).filter(User.id == user_id).first()
     if not db_user:
         raise HTTPException(status_code=404)
@@ -47,6 +49,8 @@ async def delete_user(user_id: int, db: Session = Depends(get_db), user: User = 
 @router.patch('/{user_id}', response_model=UserResponse)
 async def update_user_id(user_id: int, body: UserRoleUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     await check_permissions(user, 'users', 'update', db)
+    if user_id == user.id:
+        raise HTTPException(status_code=400, detail="You cannot change your own role")
     db_user = db.query(User).filter(User.id == user_id).first()
     if not db_user:
         raise HTTPException(status_code=404)
