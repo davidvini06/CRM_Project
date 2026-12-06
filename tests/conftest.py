@@ -27,7 +27,8 @@ def db():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    # В SQLite внешние ключи по умолчанию выключены — включаем, чтобы тесты вели себя как PostgreSQL.
+    # В SQLite внешние ключи по умолчанию выключены — включаем,
+    # чтобы тесты вели себя как PostgreSQL.
     event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
     Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine, autoflush=False)()

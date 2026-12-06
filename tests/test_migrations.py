@@ -30,7 +30,8 @@ def test_add_updated_at_on_non_empty_tables(tmp_path, monkeypatch):
         conn.execute(text("INSERT INTO roles (id, name) VALUES (1, 'admin')"))
         conn.execute(
             text(
-                "INSERT INTO users (id, firstname, lastname, email, hashed_password, role_id, is_active) "
+                "INSERT INTO users "
+                "(id, firstname, lastname, email, hashed_password, role_id, is_active) "
                 "VALUES (1, 'Ivan', 'Ivanov', 'ivan@example.com', 'x', 1, 1)"
             )
         )
@@ -79,7 +80,8 @@ def _insert_deal_and_task(engine):
         conn.execute(text("INSERT INTO roles (id, name) VALUES (1, 'admin')"))
         conn.execute(
             text(
-                "INSERT INTO users (id, firstname, lastname, email, hashed_password, role_id, is_active) "
+                "INSERT INTO users "
+                "(id, firstname, lastname, email, hashed_password, role_id, is_active) "
                 "VALUES (1, 'Ivan', 'Ivanov', 'ivan@example.com', 'x', 1, 1)"
             )
         )
@@ -91,13 +93,15 @@ def _insert_deal_and_task(engine):
         )
         conn.execute(
             text(
-                "INSERT INTO deals (id, client_id, title, status, created_at, updated_at, assigned_to) "
+                "INSERT INTO deals "
+                "(id, client_id, title, status, created_at, updated_at, assigned_to) "
                 "VALUES (1, 1, 'Deal', 'NEW', '2026-01-01 10:00:00', '2026-01-01 11:00:00', 1)"
             )
         )
         conn.execute(
             text(
-                "INSERT INTO tasks (id, deal_id, assigned_to_id, description, status, created_at, updated_at) "
+                "INSERT INTO tasks "
+                "(id, deal_id, assigned_to_id, description, status, created_at, updated_at) "
                 "VALUES (1, 1, 1, 'Task', 'NEW', '2026-01-02 10:00:00', '2026-01-02 11:00:00')"
             )
         )
