@@ -832,7 +832,7 @@
       }
       tbody.innerHTML = data.map(c => `
     <tr>
-      <td>${esc(c.firstname || c.first_name)} ${esc(c.lastname || c.last_name)}</td>
+      <td>${esc(c.firstname)} ${esc(c.lastname)}</td>
       <td>${esc(c.email)}</td>
       <td>${esc(c.phone)}</td>
       <td><button class="btn danger sm" onclick="deleteClient(${Number(c.id)})">Удалить</button></td>
@@ -842,8 +842,8 @@
 
     async function addClient() {
       const body = {
-        first_name: document.getElementById('c-firstname').value,
-        last_name: document.getElementById('c-lastname').value,
+        firstname: document.getElementById('c-firstname').value,
+        lastname: document.getElementById('c-lastname').value,
         email: document.getElementById('c-email').value,
         phone: document.getElementById('c-phone').value,
         assigned_to: 1
@@ -998,7 +998,7 @@
       const data = await api('/clients/');
       const sel = document.getElementById('d-client');
       sel.innerHTML = data ? data.map(c =>
-        `<option value="${esc(c.id)}">${esc(c.firstname || c.first_name)} ${esc(c.lastname || c.last_name)}</option>`
+        `<option value="${esc(c.id)}">${esc(c.firstname)} ${esc(c.lastname)}</option>`
       ).join('') : '';
     }
 
