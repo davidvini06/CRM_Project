@@ -37,13 +37,16 @@ FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL, JWT-авторизация, ф�
 
 ## Хук guard_db_commands
 Перед каждой Bash-командой хук `.claude/hooks/guard_db_commands.py` (PreToolUse, matcher `Bash`,
-подключён в `.claude/settings.json`) проверяет текст команды. Если она может изменить базу —
-`alembic upgrade|downgrade|stamp`, `python seed.py`, `dropdb`, `psql` с DROP/TRUNCATE/DELETE/UPDATE/ALTER
-(без учёта регистра) — и у неё нет явного `DATABASE_URL=...`, хук возвращает `permissionDecision: "ask"`:
-Claude Code спрашивает пользователя, потому что команда пойдёт в базу из `.env`.
-- Цепочки (`&&`, `||`, `;`, `|`) и многострочные команды делятся на части; `DATABASE_URL=...` должен
-  стоять в той же части, что и опасная команда. `export DATABASE_URL=... && alembic upgrade head`
-  тоже спросит: если export не выполнится, upgrade возьмёт базу из `.env`.
+подключён в `.claude/settings.json`) проверяет текст команды и возвращает `permissionDecision: "ask"` —
+Claude Code спрашивает пользователя.
+- Цепочки (`&&`, `||`, `;`, `|`) и многострочные команды делятся на части. Опасна часть, которая
+  начинается (после присваиваний `X=y`) с одной из команд ниже.
+- `alembic upgrade|downgrade|stamp` (кроме `--sql` — офлайн) и `python seed.py` — спрашивает, если
+  у этой же части нет явного `DATABASE_URL=...`: иначе команда пойдёт в базу из `.env`.
+  `export DATABASE_URL=... && alembic upgrade head` тоже спросит: если export не выполнится,
+  upgrade возьмёт базу из `.env`.
+- `dropdb`, а также `psql`, если где-либо в команде есть DROP/TRUNCATE/DELETE/UPDATE/ALTER (без учёта
+  регистра; heredoc, `echo ... | psql`), — спрашивает всегда: они не читают `DATABASE_URL`.
 - С переменной или для безопасных команд хук ничего не решает (exit 0 без вывода) —
   работают обычные правила разрешений.
 - Это страховка от случайностей (проверка текста команды), а не защита от намеренного обхода:

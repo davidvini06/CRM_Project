@@ -37,8 +37,7 @@ def assert_ask(result):
     output = json.loads(result.stdout)["hookSpecificOutput"]
     assert output["hookEventName"] == "PreToolUse"
     assert output["permissionDecision"] == "ask"
-    assert ".env" in output["permissionDecisionReason"]
-    assert "DATABASE_URL" in output["permissionDecisionReason"]
+    return output["permissionDecisionReason"]
 
 
 def assert_no_decision(result):
@@ -47,7 +46,8 @@ def assert_no_decision(result):
     assert result.stderr == ""
 
 
-DANGEROUS = [
+# Без DATABASE_URL идут в базу из .env; с явным DATABASE_URL — без решения.
+URL_GUARDED = [
     "alembic upgrade head",
     "alembic downgrade -1",
     "alembic stamp head",
@@ -56,6 +56,12 @@ DANGEROUS = [
     "python seed.py",
     "python3 ./seed.py",
     ".venv/bin/python seed.py",
+    "python -u seed.py",
+    "python -m seed",
+]
+
+# psql и dropdb не читают DATABASE_URL: всегда "ask".
+ALWAYS_ASK = [
     "dropdb crm",
     'psql -c "DROP TABLE users"',
     "psql crm -c 'truncate deals'",
@@ -65,14 +71,27 @@ DANGEROUS = [
 ]
 
 
-@pytest.mark.parametrize("command", DANGEROUS)
+@pytest.mark.parametrize("command", URL_GUARDED)
 def test_dangerous_without_url_asks(command):
-    assert_ask(run_hook(command))
+    reason = assert_ask(run_hook(command))
+    assert ".env" in reason
+    assert "DATABASE_URL" in reason
 
 
-@pytest.mark.parametrize("command", DANGEROUS)
+@pytest.mark.parametrize("command", URL_GUARDED)
 def test_dangerous_with_url_has_no_decision(command):
     assert_no_decision(run_hook(f"{URL} {command}"))
+
+
+@pytest.mark.parametrize("command", ALWAYS_ASK)
+@pytest.mark.parametrize("prefix", ["", f"{URL} ", "DATABASE_URL=x "])
+def test_psql_and_dropdb_ask_even_with_url(command, prefix):
+    reason = assert_ask(run_hook(prefix + command))
+    assert "не читают DATABASE_URL" in reason
+
+
+def test_psql_drop_with_url_asks():
+    assert_ask(run_hook('DATABASE_URL=x psql -c "DROP TABLE t"'))
 
 
 @pytest.mark.parametrize(
@@ -86,6 +105,15 @@ def test_dangerous_with_url_has_no_decision(command):
         'psql -c "SELECT * FROM users"',
         "ruff check . && ruff format --check .",
         "git status",
+        'git commit -m "alembic upgrade head"',
+        "grep dropdb",
+        "grep -rn dropdb .",
+        'echo "python seed.py"',
+        "alembic upgrade head --sql",
+        "alembic downgrade 0002:0001 --sql",
+        # SQL-слова есть, но ни одна часть не начинается с psql.
+        'git commit -m "drop unused code"',
+        "grep -i delete api/*.py",
     ],
 )
 def test_safe_commands_have_no_decision(command):
@@ -131,7 +159,8 @@ def test_url_inside_chain_for_each_dangerous_command():
 
 
 def test_separator_inside_quotes_does_not_split():
-    assert_no_decision(run_hook(f'{URL} psql -c "DELETE FROM x; SELECT 1"'))
+    # Без учёта кавычек «alembic upgrade head"» стал бы отдельной частью.
+    assert_no_decision(run_hook('echo "x; alembic upgrade head"'))
 
 
 def test_non_bash_payload_is_ignored():
