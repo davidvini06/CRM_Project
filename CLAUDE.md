@@ -35,6 +35,21 @@ FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL, JWT-авторизация, ф�
 - ruff берётся из `.venv/bin/ruff`, если он есть, иначе из PATH.
 - Тесты хука: `tests/test_ruff_hook.py`.
 
+## Хук guard_db_commands
+Перед каждой Bash-командой хук `.claude/hooks/guard_db_commands.py` (PreToolUse, matcher `Bash`,
+подключён в `.claude/settings.json`) проверяет текст команды. Если она может изменить базу —
+`alembic upgrade|downgrade|stamp`, `python seed.py`, `dropdb`, `psql` с DROP/TRUNCATE/DELETE/UPDATE/ALTER
+(без учёта регистра) — и у неё нет явного `DATABASE_URL=...`, хук возвращает `permissionDecision: "ask"`:
+Claude Code спрашивает пользователя, потому что команда пойдёт в базу из `.env`.
+- Цепочки (`&&`, `||`, `;`, `|`) и многострочные команды делятся на части; `DATABASE_URL=...` должен
+  стоять в той же части, что и опасная команда. `export DATABASE_URL=... && alembic upgrade head`
+  тоже спросит: если export не выполнится, upgrade возьмёт базу из `.env`.
+- С переменной или для безопасных команд хук ничего не решает (exit 0 без вывода) —
+  работают обычные правила разрешений.
+- Это страховка от случайностей (проверка текста команды), а не защита от намеренного обхода:
+  скрипт-обёртка, `eval`, переменная с именем команды и т.п. её проходят.
+- Тесты хука: `tests/test_guard_db_hook.py`.
+
 ## Правила
 - Каждый эндпоинт, кроме `/login` и `/register`, начинается с `check_permissions(user, '<resource>', '<action>', db)`.
   Исключение: `GET /me` и `GET /permissions` — только `get_current_user`: доступны любому вошедшему и отдают только данные о нём самом.
